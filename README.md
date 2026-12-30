@@ -1,10 +1,10 @@
-# Product motion in Swift
+# Product demos from screenshots or Swift
 
 Eight runnable studies of product interactions, from a brush stroke that replaces a plant with a lamp to a loupe that samples colors from a coastal scene.
 
 用 Swift 绘制界面、控制镜头和指针，逐帧输出 1080p60 产品演示。每条动图都附有对应的源代码，界面和素材均为演示用途。
 
-[Try the starter](#render-your-first-clip) · [Rendering guide](GUIDE.md) · [Agent instructions](SKILL.md)
+[**Use your screenshots**](#screenshot-walkthrough) · [Swift starter](#render-your-first-clip) · [Rendering guide](GUIDE.md) · [Agent instructions](SKILL.md)
 
 <table>
   <tr>
@@ -48,6 +48,22 @@ Eight runnable studies of product interactions, from a brush stroke that replace
     </td>
   </tr>
 </table>
+
+## Screenshot walkthrough
+
+用截图制作演示时，打开本地 [分镜编辑器](scripts/editor.html)，选择截图，点击想放大的位置，再调整标题、时长和顺序。把导出的 `shots.json` 放在截图旁。中文标题需要指定支持中文的本地字体文件。
+
+For a silent MP4 with camera moves and focus rings, use Python 3.10+ in a virtual environment. The optional packages supply Pillow and FFmpeg on supported platforms. The original Swift examples still need only macOS Command Line Tools.
+
+```sh
+python -m pip install -r requirements.txt
+python scripts/screens.py examples/desk.json --preview
+python scripts/screens.py examples/desk.json
+```
+
+Open `output/desk.png` to inspect the wide view, focus ring and close-up for each scene. The [example](examples/desk.json) uses stills from the bundled brush demo. The exporter decodes and checks all 426 frames of `output/desk.mp4` before replacing any previous export. For sharp text, use full-resolution screenshots for your own project.
+
+Open [scripts/editor.html](scripts/editor.html) **from your local checkout** to select images and save your own shot list. Substitute the path to that JSON for `examples/desk.json` above. The browser keeps your images local. [Configuration and CLI options](GUIDE.md#screenshot-workflow) include a terminal-only workflow.
 
 ## Render your first clip
 

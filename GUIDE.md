@@ -96,3 +96,37 @@ swiftc -O core/DemoEngine.swift examples/00_minimal_starter.swift -o output/star
 
 - **`SequentialVideoReader`**: Hardware `AVAssetReader` pipelines decode sequentially. Never pass decreasing `targetSeconds`. If a video loops or splits across two beats, instantiate two `SequentialVideoReader` instances.
 - **Sandbox `-11834` / `-11821` Handling**: When running inside restricted agent sandboxes that block `VideoToolbox`, either execute the compiled binary outside the sandbox or pass `--png-seq` and encode the resulting PNG frames via software `libx264`.
+
+## Screenshot workflow
+
+Use this route for real screen states, tutorials or localized walkthroughs. The Python path exports silent H.264 MP4s. For drags, typing, live sampling, layered objects or sound effects, use the Swift scenes.
+
+1. Collect screenshots at consistent resolution. Remove private details before using the captures. Use [the local editor](scripts/editor.html) to select files from **one folder**, place focus points by clicking or using arrow keys, and download `shots.json` to that folder. The editor saves filenames and settings only. A font path may disclose a local user name, so review the JSON before sharing.
+2. Alternatively, initialize a new file from the command line. The command prints each image’s dimensions, estimated dominant surface and accent. It leaves existing configs untouched.
+3. Edit the generated shot list. Preview each target, then render.
+
+```sh
+python scripts/screens.py output/walk.json --init captures/start.png captures/result.png
+python scripts/screens.py output/walk.json --preview -o output/check.png
+python scripts/screens.py output/walk.json -o output/review.mp4
+python -m unittest discover -s tests
+```
+
+### Shot list
+
+[Working example](examples/desk.json) · [Renderer](scripts/screens.py)
+
+| Key | Meaning |
+| --- | --- |
+| `width` / `fps` | 1280 or 1920, with 16:9 output. Choose 24, 30 or 60 fps. |
+| `font` | Optional local TTF, OTF or TTC file. Required for non-ASCII titles. Check glyphs in the preview. |
+| `accent` | Optional `#RRGGBB` theme color. Otherwise the renderer estimates a color per screenshot, falling back to blue for neutral content. |
+| `scenes` | 1–60 entries. Image and font paths resolve from the JSON folder. Output paths resolve from the current directory. |
+| `image` / `frame` | Local PNG, JPEG, WebP or GIF. The optional zero-based frame selects a still, default 0. |
+| `title` | One line. Shorten long headings until they fit. |
+| `focus` | Normalized [x, y] measured from the top left. [0.5, 0.5] is the center. |
+| `zoom` / `seconds` | 1–3×, default 1.35. Duration 1.5–30 seconds, default 2.5. Each scene rounds to the nearest frame. |
+
+The initial view preserves the screenshot’s aspect ratio. The camera stays inside the image and returns to the wide view before the next shot. Each transition occupies the opening 0.15 seconds of the incoming scene. The preview uses three samples per scene and omits transitions. Inspect the final clip for legibility, cropping and pacing.
+
+The exporter checks every decoded frame for dimensions, timing and nearly uniform luminance, then checks the frame count. A failed check leaves the previous output in place. If FFmpeg reports an unknown encoder or filter, select a build with libx264 and showinfo via `IMAGEIO_FFMPEG_EXE`.

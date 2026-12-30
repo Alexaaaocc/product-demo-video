@@ -1,0 +1,271 @@
+"""Render a local, silent screenshot walkthrough. Python 3.10+, Pillow and imageio-ffmpeg."""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
+
+
+def number(value, lo, hi, label):
+    if type(value) not in (int, float) or not lo <= value <= hi:
+        raise ValueError(f"{label} must be between {lo} and {hi}")
+    return value
+
+
+def validate(cfg):
+    if not isinstance(cfg, dict) or set(cfg) - {"width", "fps", "scenes", "font", "accent"}:
+        raise ValueError("Expected width, fps, scenes and optional font or accent")
+    for k, choices in (("width", (1280, 1920)), ("fps", (24, 30, 60))):
+        if type(cfg.get(k)) is not int or cfg[k] not in choices:
+            raise ValueError(f"{k} must be one of {choices}")
+    if "font" in cfg and not isinstance(cfg["font"], str):
+        raise ValueError("Expected a font file path")
+    if "accent" in cfg and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(cfg["accent"])):
+        raise ValueError("Expected #RRGGBB accent")
+    scenes = cfg.get("scenes")
+    if not isinstance(scenes, list) or not 1 <= len(scenes) <= 60:
+        raise ValueError("Expected 1–60 scenes")
+    for i, s in enumerate(scenes, 1):
+        if not isinstance(s, dict) or set(s) - {"image", "title", "focus", "zoom", "seconds", "frame"}:
+            raise ValueError(f"Scene {i}: unknown field or invalid object")
+        for k in ("image", "title"):
+            if not isinstance(s.get(k), str) or not s[k].strip() or any(c in s[k] for c in "\r\n\0"):
+                raise ValueError(f"Scene {i}: expected nonempty single-line {k}")
+        if type(s.get("frame", 0)) is not int or s.get("frame", 0) < 0:
+            raise ValueError(f"Scene {i}: invalid frame")
+        focus = s.get("focus")
+        if not isinstance(focus, list) or len(focus) != 2:
+            raise ValueError(f"Scene {i}: expected focus [x,y]")
+        for v in focus:
+            number(v, 0, 1, f"Scene {i} focus")
+        number(s.get("zoom", 1.35), 1, 3, f"Scene {i} zoom")
+        number(s.get("seconds", 2.5), 1.5, 30, f"Scene {i} seconds")
+
+
+def read_screen(base, scene):
+    path = (base / scene["image"]).resolve()
+    with Image.open(path, formats=["JPEG", "PNG", "WEBP", "GIF"]) as im:
+        try:
+            im.seek(scene.get("frame", 0))
+        except EOFError as exc:
+            raise ValueError(f"Missing frame for {path.name}") from exc
+        oriented = ImageOps.exif_transpose(im).convert("RGBA")
+        canvas = Image.new("RGB", oriented.size, "#ffffff")
+        canvas.paste(oriented, mask=oriented.getchannel("A"))
+        return canvas
+
+
+def palette(im):
+    """Prefer a recurring chromatic color over an isolated bright pixel."""
+    thumb = im.resize((96, 64)).quantize(12).convert("RGB")
+    colors = sorted(thumb.getcolors(), reverse=True)
+    key = lambda pair: math.sqrt(pair[0]) * (max(pair[1]) - min(pair[1]))
+    accent = max(colors, key=key)[1]
+    if max(accent) - min(accent) < 22:
+        accent = (114, 196, 255)
+    return {"surface": "#%02x%02x%02x" % colors[0][1], "accent": "#%02x%02x%02x" % accent}
+
+
+def crop_at(size, focus, zoom):
+    # Keep the viewport inside the screenshot even at the outermost pixel.
+    origin = [min(max(0, d * (p - 0.5 / zoom)), d - d / zoom) for d, p in zip(size, focus)]
+    return tuple(origin + [min(d, o + d / zoom) for d, o in zip(size, origin)])
+
+
+def ease(x):
+    x = max(0, min(1, x))
+    return x * x * x * (10 + x * (-15 + 6 * x))
+
+
+class Shot:
+    def __init__(self, cfg, base, index):
+        self.scene = cfg["scenes"][index]
+        self.im = read_screen(base, self.scene)
+        self.colors = palette(self.im)
+        self.frames = round(cfg["fps"] * self.scene.get("seconds", 2.5))
+        w = cfg["width"]
+        h = w * 9 // 16
+        self.width = w
+        # The title and progress remain outside the moving screen.
+        factor = min(w * .91 / self.im.width, h * .80 / self.im.height)
+        a, b = (round(factor * d) for d in self.im.size)
+        if min(a, b) < 32:
+            raise ValueError("Crop extreme aspect ratios into separate screenshots")
+        self.size = a, b
+        self.xy = (w - a) // 2, round(h * .135) + (round(h * .8) - b) // 2
+        self.mask = Image.new("L", self.size)
+        ImageDraw.Draw(self.mask).rounded_rectangle((0, 0, a - 1, b - 1), w // 85, fill=255)
+        accent = cfg.get("accent", self.colors["accent"])
+        rgb = Image.new("RGB", (1, 1), accent).getpixel((0, 0))
+        self.tint = tuple(round(.62 * v + .38 * 255) for v in rgb)
+        glow = Image.new("RGB", (160, 90), (12, 15, 23))
+        ImageDraw.Draw(glow).ellipse((15, 0, 190, 105), tuple(16 + int(c * .35) for c in rgb))
+        self.base = glow.filter(ImageFilter.GaussianBlur(28)).resize((w, h))
+        label = self.scene["title"].strip()
+        if not cfg.get("font") and not label.isascii():
+            raise ValueError("For non-ASCII titles set font to a local font with matching glyphs")
+        def font(px):
+            if cfg.get("font"):
+                return ImageFont.truetype(str(base / cfg["font"]), px)
+            return ImageFont.load_default(size=px)
+        d = ImageDraw.Draw(self.base)
+        n = len(cfg["scenes"])
+        self.left, self.right = round(.067 * w), round(.933 * w)
+        title_font = font(round(.032 * w))
+        bounds = d.textbbox((0, 0), label, font=title_font)
+        if bounds[2] - bounds[0] > w * .70 or bounds[3] - bounds[1] > h * .09:
+            raise ValueError(f"Scene {index+1}: shorten the title")
+        d.text((self.left, .068*h), label, font=title_font, fill="white", anchor="lm")
+        d.text((self.right, .068*h), f"{index+1:02d}  /  {n:02d}",
+               font=font(round(.018*w)), fill=self.tint, anchor="rm")
+        self.index, self.count = index, n
+
+    def draw(self, t):
+        # Move in, hold the detail, then return to full framing.
+        p = ease((t - .05) / .33) * (1 - ease((t - .74) / .25))
+        z = 1 + (self.scene.get("zoom", 1.35) - 1) * p
+        fx, fy = self.scene["focus"]
+        box = crop_at(self.im.size, (fx, fy), z)
+        frame = self.base.copy()
+        frame.paste(self.im.resize(self.size, Image.Resampling.BICUBIC, box=box), self.xy, self.mask)
+        d = ImageDraw.Draw(frame, "RGBA")
+        cx = self.xy[0] + (fx * self.im.width - box[0]) * self.size[0] / (box[2] - box[0])
+        cy = self.xy[1] + (fy * self.im.height - box[1]) * self.size[1] / (box[3] - box[1])
+        phase = (t - .32) / .30
+        if 0 < phase < 1:
+            r = self.width * (.014 + .031 * ease(phase))
+            alpha = round(250 * math.sin(math.pi * phase))
+            bounds = (cx-r, cy-r, cx+r, cy+r)
+            d.ellipse(bounds, outline=(0, 0, 0, alpha//2), width=self.width//230)
+            d.ellipse(bounds, outline=(*self.tint, alpha), width=self.width//370)
+        y = round(frame.height * .965)
+        length = self.right - self.left
+        d.line((self.left, y, self.right, y), fill=(255,255,255,48), width=4)
+        d.line((self.left, y, self.left+length*(self.index+t)/self.count, y), fill=self.tint, width=4)
+        return frame
+
+
+def verify(path, size, fps, expected):
+    import imageio_ffmpeg as ff
+    # Read each decoded frame's timestamp, dimensions and luma variation.
+    # Keep only the small diagnostics stream in memory, never a second RGB movie.
+    command = [ff.get_ffmpeg_exe(), "-nostdin", "-hide_banner", "-nostats", "-xerror",
+               "-i", str(path), "-map", "0:v:0", "-vf", "showinfo", "-f", "null", "-"]
+    result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    log = result.stderr.decode("utf-8", errors="replace")
+    if result.returncode:
+        raise ValueError(f"Video decode failed: {log[-500:]}")
+    timing = re.search(r"config in time_base: (\d+)/(\d+), frame_rate: (\d+)/(\d+)", log)
+    if not timing:
+        raise ValueError("Missing FFmpeg timing metadata")
+    num, den, rate, divisor = map(int, timing.groups())
+    if not den or not divisor or rate != fps * divisor:
+        raise ValueError(f"Expected {fps} fps, got {rate}/{divisor}")
+    count = 0
+    for line in log.splitlines():
+        if "showinfo" not in line or "pts_time:" not in line:
+            continue
+        meta = re.search(r"\bn:\s*(\d+)\s+pts:\s*(-?\d+).*\bs:(\d+)x(\d+).*stdev:\[\s*([\d.]+)", line)
+        if not meta:
+            raise ValueError(f"Unrecognized frame metadata: {line[:180]}")
+        index, pts, w, h = map(int, meta.groups()[:4])
+        if index != count or abs(pts * num / den - count / fps) > .5 / fps:
+            raise ValueError(f"Unexpected timestamp at frame {count}")
+        if (w, h) != size or float(meta[5]) < 1:
+            raise ValueError(f"Wrong dimensions or blank frame at {count}")
+        count += 1
+    if count != expected:
+        raise ValueError(f"Decoded {count} of {expected} frames")
+
+
+def render(cfg, base, dest, preview):
+    validate(cfg)
+    w, fps = cfg["width"], cfg["fps"]
+    size = (w, w * 9 // 16)
+    n = len(cfg["scenes"])
+    total = 0
+    sheet = Image.new("RGB", (3 * 480, 270 * n)) if preview else None
+    for i in range(n):
+        shot = Shot(cfg, base, i)
+        print(f"Scene {i+1}: {shot.im.size}, {shot.frames} frames, sampled {shot.colors}")
+        total += shot.frames
+        if preview:
+            for j, t in enumerate((0, .46, .7)):
+                sheet.paste(shot.draw(t).resize((480, 270)), (j*480, i*270))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as folder:
+        tmp = Path(folder)
+        if preview:
+            sheet.save(tmp / "preview.png")
+            os.replace(tmp / "preview.png", dest)
+        else:
+            import imageio_ffmpeg as ff
+            video = tmp / "render.mp4"
+            sink = ff.write_frames(str(video), size, fps=fps, codec="libx264", quality=8,
+                                   macro_block_size=1, output_params=["-movflags", "+faststart"])
+            sink.send(None)
+            prior = None
+            try:
+                for i in range(n):
+                    shot = Shot(cfg, base, i)
+                    fade = round(.15 * fps)
+                    for f in range(shot.frames):
+                        frame = shot.draw(f / (shot.frames - 1))
+                        if prior is not None and f < fade:
+                            frame = Image.blend(prior, frame, ease((f+1)/fade))
+                        sink.send(frame.tobytes())
+                    prior = frame
+            finally:
+                sink.close()
+            verify(video, size, fps, total)
+            os.replace(video, dest)
+            print(f"Verified {total} frames, {w}×{size[1]} @ {fps} fps")
+    print(dest)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("config", type=Path)
+    ap.add_argument("--init", nargs="+", type=Path, metavar="IMAGE", help="Create editable JSON from local screenshots")
+    ap.add_argument("--preview", action="store_true", help="Render a PNG review sheet only")
+    ap.add_argument("-o", "--output", type=Path)
+    args = ap.parse_args()
+    try:
+        base = args.config.resolve().parent
+        if args.init:
+            if args.preview or args.output:
+                ap.error("Use --init separately from --preview or --output")
+            scenes = []
+            for i, path in enumerate(args.init, 1):
+                scene = dict(image=os.path.relpath(path.resolve(), base), title=f"Step {i}", focus=[.5, .5],
+                             seconds=2.5, zoom=1.35)
+                screen = read_screen(base, scene)
+                print(path.name, screen.size, palette(screen))
+                scenes.append(scene)
+            cfg = dict(width=1920, fps=60, scenes=scenes)
+            validate(cfg)
+            base.mkdir(parents=True, exist_ok=True)
+            with args.config.open("x", encoding="utf-8") as out:
+                json.dump(cfg, out, indent=2, ensure_ascii=False)
+                out.write("\n")
+            return
+        cfg = json.loads(args.config.read_text(encoding="utf-8"))
+        suffix = ".png" if args.preview else ".mp4"
+        dest = args.output or Path("output") / (args.config.stem + suffix)
+        if dest.suffix.lower() != suffix:
+            ap.error(f"Expected {suffix} output")
+        validate(cfg)
+        if dest.resolve() in [(base / s["image"]).resolve() for s in cfg["scenes"]]:
+            ap.error("Output would overwrite a source image")
+        render(cfg, base, dest, args.preview)
+    except (OSError, ValueError, RuntimeError, Image.DecompressionBombError) as exc:
+        ap.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

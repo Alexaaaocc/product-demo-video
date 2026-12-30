@@ -1,19 +1,21 @@
 ---
 name: product-demo-video
 description: >-
-  Deterministic 1080p 60fps (plus 720p and looping GIF) product UI, brand launch,
-  and documentation video skill in native macOS Swift (CoreGraphics, CoreText,
-  ImageIO, AVFoundation). Use whenever building crisp, zero-blur product walkthroughs,
-  feature launch promos, camera-tracked UI interactions, canvas editing demos,
-  node/diagram editors, 3D layered breakdowns, or multi-style showcases from
-  UI screenshots and vector/media assets.
+  Create product demo videos from screenshots or custom UI motion. Use the
+  local shot planner and Python for screenshot walkthroughs, or macOS Swift
+  for animated controls, sampling, cursor paths and layered product launches.
 ---
 
 # Product Demo Video（通用产品演示视频引擎）
 
-> 用 Swift 绘制产品交互和品牌动效，逐帧输出 1080p60 视频、交互音效和循环 GIF。镜头可以跟随指针移动，也可以在关键操作处放大。
+> 现成截图可以直接编排成片。需要精细交互时，用 Swift 绘制产品交互和品牌动效，逐帧输出 1080p60 视频、交互音效和循环 GIF。镜头可以跟随指针移动，也可以在关键操作处放大。
 >
 > 示例使用虚构界面和演示素材。公开前请核对画面、文案、素材授权与元数据，用代号替换真实客户名和账号。使用 `--preview` 查看分镜，使用 `--verify` 回读编码后的 MP4。
+
+## Choose a production path
+
+- **Screenshot walkthrough** — Follow [Screenshot workflow](GUIDE.md#screenshot-workflow). Use [the offline editor](scripts/editor.html) or `python scripts/screens.py output/walk.json --init <screenshots...>`. Update titles, focus and timings. Supply a local font for non-ASCII text. Run `python scripts/screens.py output/walk.json --preview`, inspect the sheet, then run without `--preview`. Check the actual MP4 after automated validation. Do not simulate an unseen product state. This path ends here.
+- **Custom interactive motion** — Use the Swift examples below when individual UI controls must move, the cursor performs an action, or sound and GIF output are needed. Use the shared engine and inspect both preview and decoded output.
 
 ### 视觉原型速览（与 `examples/01..08` 严格一一对应）
 - **01 · 品牌弹性开场**（[01_kinetic_brand_launch.gif](demos/01_kinetic_brand_launch.gif)） | **02 · 伪 3D 图层拆解**（[02_layered_3d_lift.gif](demos/02_layered_3d_lift.gif)）
@@ -23,7 +25,7 @@ description: >-
 
 ---
 
-## Agent Execution Spec (Product-Agnostic Contract)
+## Swift workflow
 
 ### 0. Pre-Flight Environment Check
 Before compiling, verify macOS Command Line Tools once:
