@@ -11,15 +11,12 @@ description: >-
 
 # Product Demo Video（通用产品演示视频引擎）
 
-> **干什么的**：一套**完全产品无关（Product-Agnostic）**的代码驱动产品演示与品牌动效视频制作 Skill。通过共享原生 macOS Swift 内核 [core/DemoEngine.swift](core/DemoEngine.swift) 按帧确定性渲染 `1920×1080 60fps` 视频（含 `44.1kHz` 程序化立体声音效）与高帧率循环 GIF，彻底替代模糊掉帧的屏幕录制。
+> 用 Swift 绘制产品交互和品牌动效，逐帧输出 1080p60 视频、交互音效和循环 GIF。镜头可以跟随指针移动，也可以在关键操作处放大。
 >
-> **核心工程能力**：
-> - **8 大跨行业通用交互原型**：品牌弹性字体开场、34° 伪 3D 图层拆解、多模式工作台与参数滑块、放大镜取样与属性实时联动、节点图拖拽与贝塞尔连线、共享元素放大灯箱、画布涂抹局部重绘、跨应用分层导出与智能对齐 HUD。
-> - **Screen Studio 级微距镜头跟随（`CameraRig`）**：支持关键帧缩放与焦点平滑追踪，自动兼顾全景交代与微距特写。
-> - **零外部依赖跨宿主双门禁质检**：内置 `--preview`（1 秒生成 8 帧静态拼图）与 `--verify`（原生 `AVFoundation` 回读解码编码后的 `.mp4` 成片并导出验证网格，无需安装 `ffmpeg`），在 Claude Code、Codex、Antigravity 等任意终端或 GUI Agent 中均可 100% 闭环执行。
+> 示例使用虚构界面和演示素材。公开前请核对画面、文案、素材授权与元数据，用代号替换真实客户名和账号。使用 `--preview` 查看分镜，使用 `--verify` 回读编码后的 MP4。
 
 ### 视觉原型速览（与 `examples/01..08` 严格一一对应）
-- **01 · 品牌弹性开场**（[01_kinetic_brand_launch.gif](demos/01_kinetic_brand_launch.gif)） | **02 · 34° 伪 3D 图层拆解**（[02_layered_3d_lift.gif](demos/02_layered_3d_lift.gif)）
+- **01 · 品牌弹性开场**（[01_kinetic_brand_launch.gif](demos/01_kinetic_brand_launch.gif)） | **02 · 伪 3D 图层拆解**（[02_layered_3d_lift.gif](demos/02_layered_3d_lift.gif)）
 - **03 · 工作台参数流 + 镜头跟随**（[03_workbench_param_flow.gif](demos/03_workbench_param_flow.gif)） | **04 · 画布放大镜采样 + 实时属性**（[04_smart_inspector_tune.gif](demos/04_smart_inspector_tune.gif)）
 - **05 · 节点图实时连线 + 主题切换**（[05_parametric_node_graph.gif](demos/05_parametric_node_graph.gif)） | **06 · 多卡片画廊 + 共享元素灯箱**（[06_shared_element_gallery.gif](demos/06_shared_element_gallery.gif)）
 - **07 · 画布涂抹遮罩 + 原位编辑揭示**（[07_canvas_brush_edit.gif](demos/07_canvas_brush_edit.gif)） | **08 · 跨应用分层导出 + 智能对齐 HUD**（[08_cross_app_smart_align.gif](demos/08_cross_app_smart_align.gif)）
@@ -56,11 +53,11 @@ Do not rewrite `CVPixelBuffer`, `AVAssetWriter`, `CTFontGetCapHeight`, offscreen
 | :--- | :--- | :--- | :--- |
 | **00** | Minimal compile & Gate-2 verify starter (`< 80` lines) | `3.2s` | [examples/00_minimal_starter.swift](examples/00_minimal_starter.swift) |
 | **01** | **Kinetic Brand Launch** — Spring typography, dark studio card, foley accents | `4.8–6.5s` | [examples/01_kinetic_brand_launch.swift](examples/01_kinetic_brand_launch.swift) |
-| **02** | **34° Pseudo-3D Layer Lift** — Isometric tilt, Z-depth separation, callout tags | `4.8–6.0s` | [examples/02_layered_3d_lift.swift](examples/02_layered_3d_lift.swift) |
+| **02** | **Pseudo-3D Layer Lift** — Isometric tilt, Z-depth separation, callout tags | `4.8–6.0s` | [examples/02_layered_3d_lift.swift](examples/02_layered_3d_lift.swift) |
 | **03** | **Workbench & Parameter Flow** — Gliding tab pill, fast typing, popover slider, camera follow | `5.5–8.5s` | [examples/03_workbench_param_flow.swift](examples/03_workbench_param_flow.swift) |
 | **04** | **Live Sampling & Inspector Tune** — Precision glass loupe drag + synced swatch/property cards | `5.0–7.0s` | [examples/04_smart_inspector_tune.swift](examples/04_smart_inspector_tune.swift) |
 | **05** | **Parametric Node Graph** — 60fps node drag, auto-routed Bezier connectors, theme toggle | `4.8–7.0s` | [examples/05_parametric_node_graph.swift](examples/05_parametric_node_graph.swift) |
-| **06** | **Shared-Element Gallery Lightbox** — Multi-card grid with spring zoom-to-center modal loop | `5.0–7.5s` | [examples/06_shared_element_gallery.swift](examples/06_shared_element_gallery.swift) |
+| **06** | **Shared-Element Gallery Lightbox** — Multi-card grid with eased zoom-to-center modal loop | `5.0–7.5s` | [examples/06_shared_element_gallery.swift](examples/06_shared_element_gallery.swift) |
 | **07** | **Canvas Region Edit** — Brush mask stroke, offscreen in-place prompt, shimmer wipe reveal | `5.4–8.0s` | [examples/07_canvas_brush_edit.swift](examples/07_canvas_brush_edit.swift) |
 | **08** | **Cross-App Layered Smart Align** — Export menu -> Slide/Canvas editor, smart guides & X/Y HUD | `5.6–8.5s` | [examples/08_cross_app_smart_align.swift](examples/08_cross_app_smart_align.swift) |
 
@@ -80,6 +77,7 @@ Optional domain token starters live in [presets/ai-copilot-saas.md](presets/ai-c
 #### Gate 1 — Fast Contact-Sheet Layout Check (`< 1s`)
 Before full encoding, run with `--preview` and inspect the generated `output/<name>_contact_sheet.png` using your host's standard image viewer/reader:
 ```bash
+mkdir -p output
 swiftc -O core/DemoEngine.swift examples/<scene>.swift -o output/demo
 ./output/demo --preview
 ```

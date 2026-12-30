@@ -23,9 +23,9 @@ let camera = CameraRig([
     CameraKeyframe(t: 0.52, cx: 1350, cy: 290, zoom: 1.44), // Zoom onto Export dropdown
     CameraKeyframe(t: 1.18, cx: 1350, cy: 315, zoom: 1.44),
     CameraKeyframe(t: 1.68, cx: 960,  cy: 540, zoom: 1.06), // Reveal Slide Deck workspace
-    CameraKeyframe(t: 2.18, cx: 1055, cy: 525, zoom: 1.48), // Macro follow on dragged layer + Smart Guides
-    CameraKeyframe(t: 3.45, cx: 1085, cy: 480, zoom: 1.50), // Hold crisp aligned snap + X/Y HUD
-    CameraKeyframe(t: 4.15, cx: 1085, cy: 480, zoom: 1.48),
+    CameraKeyframe(t: 2.18, cx: 1300, cy: 520, zoom: 1.76), // Macro follow on dragged layer + Smart Guides
+    CameraKeyframe(t: 3.45, cx: 1160, cy: 498, zoom: 1.68), // Hold crisp aligned snap + X/Y HUD
+    CameraKeyframe(t: 4.15, cx: 1130, cy: 498, zoom: 1.55),
     CameraKeyframe(t: 5.45, cx: 960,  cy: 540, zoom: 1.00),
     CameraKeyframe(t: 5.80, cx: 960,  cy: 540, zoom: 1.00),
 ])
@@ -41,7 +41,7 @@ let fixed2 = CGRect(x: slideR.minX + 120, y: slideR.minY + 368, width: cardW, he
 let fixed3 = CGRect(x: slideR.minX + 690, y: slideR.minY + 368, width: cardW, height: cardH) // Telemetry Sink
 
 // Dragged card ("Stream Cache"): starts slightly misaligned down-right, snaps cleanly to (slideR.minX + 690, slideR.minY + 148)!
-let dragStart = CGRect(x: slideR.minX + 748, y: slideR.minY + 216, width: cardW, height: cardH)
+let dragStart = CGRect(x: slideR.minX + 818, y: slideR.minY + 192, width: cardW, height: cardH)
 let dragSnap  = CGRect(x: slideR.minX + 690, y: slideR.minY + 148, width: cardW, height: cardH)
 
 let tExp = 0.42, tPick = 1.02, tSwitch0 = 1.24, tSwitch1 = 1.60, tSelect = 2.02, tDrag0 = 2.18, tDrag1 = 3.32
@@ -90,7 +90,7 @@ enum SmartAlignScene {
 
     let resetP = easeInOutCubic(prog(t, 5.05, 5.62))
     let deckP  = easeInOutCubic(prog(t, tSwitch0, tSwitch1)) * (1.0 - resetP)
-    let dragP  = easeInOutCubic(prog(t, tDrag0, tDrag1))
+    let dragP  = easeInOutCubic(prog(t, tDrag0, tDrag1)) * (1 - resetP)
     let curCard = lerpRect(dragStart, dragSnap, dragP)
 
     // Window Shell
@@ -153,12 +153,12 @@ enum SmartAlignScene {
     drawConnector(ctx, from: CGPoint(x: r2.maxX, y: r2.midY), to: CGPoint(x: r3.minX, y: r3.midY))
     drawConnector(ctx, from: CGPoint(x: rDrag.midX, y: rDrag.maxY), to: CGPoint(x: r3.midX, y: r3.minY))
 
-    drawArchNode(ctx, r1, title: "Edge Gateway",   sub: "TLS termination · 1.2ms p99", accent: rgba(59, 130, 246, 1))
-    drawArchNode(ctx, r2, title: "Auth Router",    sub: "JWT session policy mesh",     accent: rgba(99, 102, 241, 1))
-    drawArchNode(ctx, r3, title: "Telemetry Sink", sub: "Columnar parquet writer",     accent: rgba(16, 185, 129, 1))
+    drawArchNode(ctx, r1, title: "Edge Gateway",   sub: "Incoming requests", accent: rgba(59, 130, 246, 1))
+    drawArchNode(ctx, r2, title: "Auth Router",    sub: "Session rules",     accent: rgba(99, 102, 241, 1))
+    drawArchNode(ctx, r3, title: "Telemetry Sink", sub: "Activity log",     accent: rgba(16, 185, 129, 1))
 
     let isSel = (t >= tSelect && t < 4.55)
-    drawArchNode(ctx, rDrag, title: "Stream Cache", sub: "In-memory ring buffer · Zero copy", accent: rgba(245, 158, 11, 1), selected: isSel)
+    drawArchNode(ctx, rDrag, title: "Stream Cache", sub: "Recent events", accent: rgba(245, 158, 11, 1), selected: isSel)
 
     // Smart Alignment Guides + Equal Spacing Dimension Ticks + Coordinate HUD!
     let snapGlow = prog(t, 2.92, 3.24) * (1.0 - prog(t, 4.15, 4.45))

@@ -85,6 +85,57 @@ public func cardRR(_ ctx: CGContext, _ r: CGRect, _ rad: CGFloat, fill: CGColor,
     if let b = border { strokeRR(ctx, r, rad, b, 1.1) }
 }
 
+// MARK: - Relative Asset Image Loader & Aspect-Fill Compositor (Zero Absolute Paths)
+public func resolveRepoRelativePath(_ relativePath: String) -> String {
+    let fm = FileManager.default
+    if fm.fileExists(atPath: relativePath) { return relativePath }
+    let execDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+    for candidate in [
+        execDir.appendingPathComponent(relativePath).path,
+        execDir.deletingLastPathComponent().appendingPathComponent(relativePath).path
+    ] {
+        if fm.fileExists(atPath: candidate) { return candidate }
+    }
+    return relativePath
+}
+
+public func loadAssetImage(_ relativePath: String, fallbackTop: RGBTuple = (30, 41, 59), fallbackBot: RGBTuple = (15, 23, 42)) -> CGImage {
+    let resolved = resolveRepoRelativePath(relativePath)
+    if let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: resolved) as CFURL, nil),
+       let img = CGImageSourceCreateImageAtIndex(src, 0, nil) {
+        return img
+    }
+    // Graceful procedural fallback if executed outside repo root without assets/
+    let c = CGContext(data: nil, width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: 0,
+                      space: demoColorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let g = CGGradient(colorsSpace: demoColorSpace,
+                       colors: [rgba(fallbackTop.0, fallbackTop.1, fallbackTop.2, 1),
+                                rgba(fallbackBot.0, fallbackBot.1, fallbackBot.2, 1)] as CFArray,
+                       locations: [0, 1])!
+    c.drawLinearGradient(g, start: CGPoint(x: 0, y: 360), end: CGPoint(x: 640, y: 0), options: [])
+    return c.makeImage()!
+}
+
+public func drawAspectFillImage(_ ctx: CGContext, _ img: CGImage, in rect: CGRect, radius: CGFloat = 0,
+                                zoom: CGFloat = 1.0, panX: CGFloat = 0, panY: CGFloat = 0, alpha: CGFloat = 1.0) {
+    guard alpha > 0.005 else { return }
+    let iw = CGFloat(img.width), ih = CGFloat(img.height)
+    guard iw > 0 && ih > 0 else { return }
+    let scale = max(rect.width / iw, rect.height / ih) * zoom
+    let dw = iw * scale, dh = ih * scale
+    let dx = rect.midX - dw / 2.0 + panX
+    let dy = rect.midY - dh / 2.0 + panY
+
+    ctx.saveGState()
+    ctx.setAlpha(alpha)
+    if radius > 0 { ctx.addPath(rrect(rect, radius)); ctx.clip() } else { ctx.clip(to: rect) }
+    ctx.translateBy(x: dx, y: dy + dh)
+    ctx.scaleBy(x: 1, y: -1)
+    ctx.interpolationQuality = .high
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: dw, height: dh))
+    ctx.restoreGState()
+}
+
 // MARK: - Optical Typography (CTFontGetCapHeight)
 public func measureTextWidth(_ s: String, _ font: CTFont) -> CGFloat {
     guard !s.isEmpty else { return 0 }
@@ -544,9 +595,12 @@ public enum DemoRenderer {
 
         for f in 0..<totalFrames {
             autoreleasepool {
-                while !vInput.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.002) }
+                while !vInput.isReadyForMoreMediaData {
+                    guard writer.status == .writing else { fatalError("Video writer stopped: \(String(describing: writer.error))") }
+                    Thread.sleep(forTimeInterval: 0.002)
+                }
                 var pbOpt: CVPixelBuffer?; CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pbOpt)
-                guard let pb = pbOpt else { return }
+                guard let pb = pbOpt else { fatalError("No pixel buffer") }
                 CVPixelBufferLockBaseAddress(pb, [])
                 let ctx = CGContext(data: CVPixelBufferGetBaseAddress(pb)!, width: outW, height: outH, bitsPerComponent: 8,
                                     bytesPerRow: CVPixelBufferGetBytesPerRow(pb), space: demoColorSpace,
@@ -563,7 +617,7 @@ public enum DemoRenderer {
                     if let gImg = gctx.makeImage() { CGImageDestinationAddImage(gd, gImg, gifProps) }
                 }
                 CVPixelBufferUnlockBaseAddress(pb, [])
-                adaptor.append(pb, withPresentationTime: CMTime(value: Int64(f), timescale: Int32(fps)))
+                guard adaptor.append(pb, withPresentationTime: CMTime(value: Int64(f), timescale: Int32(fps))) else { fatalError("Frame write failed") }
             }
         }
         vInput.markAsFinished()
@@ -575,7 +629,7 @@ public enum DemoRenderer {
         if writer.status != .completed {
             fatalError("[DemoRenderer] finishWriting failed: \(String(describing: writer.error))")
         }
-        if let gd = gifDestOpt { CGImageDestinationFinalize(gd) }
+        if let gd = gifDestOpt, !CGImageDestinationFinalize(gd) { fatalError("GIF write failed") }
         print("[Render Complete] \(outMP4)")
     }
 }

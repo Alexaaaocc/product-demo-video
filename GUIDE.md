@@ -77,15 +77,16 @@ Always verify your active card + shadow (`rect.maxY + 28`) fits inside `cy + 540
 
 ## 5. Complete Template Catalog (`examples/` 1:1 Reference)
 
-All 9 Swift files in `examples/` (`00` starter + `01..08` archetypes) compile standalone without external assets:
+All 9 Swift files in `examples/` (`00` starter + `01..08` archetypes) compile individually with `core/DemoEngine.swift` and use the bundled artwork in `assets/`:
 
-1. **`examples/00_minimal_starter.swift`** (`< 80` lines): Minimal card + button click + offscreen popover + `CameraRig` + `FoleySynth` (`swiftc -O core/DemoEngine.swift examples/00_minimal_starter.swift -o output/starter`).
+1. **`examples/00_minimal_starter.swift`** (`< 80` lines): Minimal card + button click + offscreen popover + `CameraRig` + `FoleySynth` (`mkdir -p output
+swiftc -O core/DemoEngine.swift examples/00_minimal_starter.swift -o output/starter`).
 2. **`examples/01_kinetic_brand_launch.swift`**: Dark studio background, spring-eased kinetic wordmark assembly, co-brand pill track, and macro prompt bar zoom.
-3. **`examples/02_layered_3d_lift.swift`**: 34° isometric card tilt (`CGAffineTransform` shear/scale projection) separating background, midground vector objects, and floating callout badges across 4 Z-planes.
+3. **`examples/02_layered_3d_lift.swift`**: Isometric card tilt (`CGAffineTransform` shear/scale projection) separating background, enlarged details, and floating callout badges across 4 Z-planes.
 4. **`examples/03_workbench_param_flow.swift`**: macOS desktop window, 4-mode gliding tab pill, fast 2-line prompt typing, offscreen aspect-ratio & live duration slider popover synced to CTA counter, full `CameraRig` tracking.
-5. **`examples/04_smart_inspector_tune.swift`**: Pre-baked procedural Alpine Sunset artwork, 5 spring-popped glass sampling loupes, live cursor drag across sky updating swatch color & HEX code in real time with camera follow.
-6. **`examples/05_parametric_node_graph.swift`**: Dark-to-Light theme switch, live 60fps node card dragging, cubic Bezier connectors re-routing per frame, and dashed snap guides.
-7. **`examples/06_shared_element_gallery.swift`**: `3×2` vector style showcase cards with 2-beat shared-element spring zoom into a centered dim-backdrop lightbox modal.
+5. **`examples/04_smart_inspector_tune.swift`**: Coastal sunset image, 5 spring-popped glass sampling loupes, live cursor drag across sky updating swatch color & HEX code in real time with camera follow.
+6. **`examples/05_parametric_node_graph.swift`**: Blue-to-green theme switch, live 60fps node card dragging, cubic Bezier connectors re-routing per frame, and dashed snap guides.
+7. **`examples/06_shared_element_gallery.swift`**: `3×2` artwork cards with 2-beat shared-element eased zoom into a centered dim-backdrop lightbox modal.
 8. **`examples/07_canvas_brush_edit.swift`**: Creative studio canvas, `Region Edit` tool activation, translucent violet brush stroke mask, offscreen in-place prompt popover, and golden shimmer wipe reveal.
 9. **`examples/08_cross_app_smart_align.swift`**: `Export ⌄` dropdown selecting `Editable Slides (.pptx)`, cross-app chrome morph into Slide Deck Editor, decoupled layer drag, magenta Smart Alignment Guides, and live `X/Y ✓ Snap` HUD.
 
