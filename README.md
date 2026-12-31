@@ -35,41 +35,41 @@ These concept scenes demonstrate custom UI motion with simulated product states.
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/01_kinetic_brand_launch.gif" width="100%" alt="01 Kinetic Brand Launch" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/no-more-screen-recording/13f89d5/demos/01_kinetic_brand_launch.gif" width="100%" alt="01 Kinetic Brand Launch" /><br/>
       <sub><b>01 · Kinetic Brand Launch</b> · <a href="examples/01_kinetic_brand_launch.swift">Source</a></sub>
     </td>
     <td width="50%" align="center">
-      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/02_layered_3d_lift.gif" width="100%" alt="02 Layered 3D Lift" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/no-more-screen-recording/13f89d5/demos/02_layered_3d_lift.gif" width="100%" alt="02 Layered 3D Lift" /><br/>
       <sub><b>02 · Exploded layer view</b> · <a href="examples/02_layered_3d_lift.swift">Source</a></sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/03_workbench_param_flow.gif" width="100%" alt="03 Workbench Param Flow" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/no-more-screen-recording/13f89d5/demos/03_workbench_param_flow.gif" width="100%" alt="03 Workbench Param Flow" /><br/>
       <sub><b>03 · Workbench & Slider Flow (Camera Follow)</b> · <a href="examples/03_workbench_param_flow.swift">Source</a></sub>
     </td>
     <td width="50%" align="center">
-      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/04_smart_inspector_tune.gif" width="100%" alt="04 Smart Inspector Tune" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/no-more-screen-recording/13f89d5/demos/04_smart_inspector_tune.gif" width="100%" alt="04 Smart Inspector Tune" /><br/>
       <sub><b>04 · Live Sampling Loupe & Inspector</b> · <a href="examples/04_smart_inspector_tune.swift">Source</a></sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/05_parametric_node_graph.gif" width="100%" alt="05 Parametric Node Graph" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/no-more-screen-recording/13f89d5/demos/05_parametric_node_graph.gif" width="100%" alt="05 Parametric Node Graph" /><br/>
       <sub><b>05 · Parametric Node Graph & Bezier Routing</b> · <a href="examples/05_parametric_node_graph.swift">Source</a></sub>
     </td>
     <td width="50%" align="center">
-      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/06_shared_element_gallery.gif" width="100%" alt="06 Shared Element Gallery" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/no-more-screen-recording/13f89d5/demos/06_shared_element_gallery.gif" width="100%" alt="06 Shared Element Gallery" /><br/>
       <sub><b>06 · Multi-Style Grid & Shared-Element Lightbox</b> · <a href="examples/06_shared_element_gallery.swift">Source</a></sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/07_canvas_brush_edit.gif" width="100%" alt="07 Canvas Brush Edit" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/no-more-screen-recording/13f89d5/demos/07_canvas_brush_edit.gif" width="100%" alt="07 Canvas Brush Edit" /><br/>
       <sub><b>07 · Canvas Brush Mask & In-Place Prompt</b> · <a href="examples/07_canvas_brush_edit.swift">Source</a></sub>
     </td>
     <td width="50%" align="center">
-      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/08_cross_app_smart_align.gif" width="100%" alt="08 Cross-App Smart Align" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/no-more-screen-recording/13f89d5/demos/08_cross_app_smart_align.gif" width="100%" alt="08 Cross-App Smart Align" /><br/>
       <sub><b>08 · Layered Export & Smart Alignment HUD</b> · <a href="examples/08_cross_app_smart_align.swift">Source</a></sub>
     </td>
   </tr>
@@ -121,7 +121,7 @@ See [the Swift guide](GUIDE.md) for a real screenshot overlay, audio verificatio
 ## Use as an agent skill
 
 ```sh
-git clone https://github.com/Alexaaaocc/product-demo-video.git ~/.agents/skills/product-demo-video
+git clone https://github.com/Alexaaaocc/no-more-screen-recording.git ~/.agents/skills/no-more-screen-recording
 ```
 
 [MIT license](LICENSE)
