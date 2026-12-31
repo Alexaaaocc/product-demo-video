@@ -6,6 +6,12 @@
 
 [Offline editor](scripts/editor.html) · [Browser capture and recording cuts](TIMELINE.md) · [Native Swift](#render-your-first-clip) · [Agent guide](SKILL.md)
 
+## Rebuild a web interface in code
+
+For a web product, [extract UI layers](WEB-UI.md) from the rendered page. The optional Node.js tool groups nested controls, records text and SVG geometry, and produces a small list of camera targets. Open the offline HTML to compare the reconstruction against the original. No screenshot is used as the reconstructed background.
+
+网页代码重构支持 DOM、CSS、文字和基础 SVG。先看控件清单，再按需读取图层。图片和画布需要另外补素材，当前输出是静态界面。
+
 ## Try a retake
 
 From a local checkout with Python 3.10+ in a virtual environment, run
