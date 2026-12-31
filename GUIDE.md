@@ -1,6 +1,6 @@
 # Swift CoreGraphics & AVFoundation Engineering Manual (`GUIDE.md`)
 
-Complete engineering reference for [core/DemoEngine.swift](core/DemoEngine.swift) and the 8 universal scene templates in [examples/](examples/).
+Complete engineering reference for [core/DemoEngine.swift](core/DemoEngine.swift) and the 10 Swift examples in [examples/](examples/).
 
 ---
 
@@ -77,56 +77,82 @@ Always verify your active card + shadow (`rect.maxY + 28`) fits inside `cy + 540
 
 ## 5. Complete Template Catalog (`examples/` 1:1 Reference)
 
-All 9 Swift files in `examples/` (`00` starter + `01..08` archetypes) compile individually with `core/DemoEngine.swift` and use the bundled artwork in `assets/`:
-
-1. **`examples/00_minimal_starter.swift`** (`< 80` lines): Minimal card + button click + offscreen popover + `CameraRig` + `FoleySynth` (`mkdir -p output
-swiftc -O core/DemoEngine.swift examples/00_minimal_starter.swift -o output/starter`).
-2. **`examples/01_kinetic_brand_launch.swift`**: Dark studio background, spring-eased kinetic wordmark assembly, co-brand pill track, and macro prompt bar zoom.
-3. **`examples/02_layered_3d_lift.swift`**: Isometric card tilt (`CGAffineTransform` shear/scale projection) separating background, enlarged details, and floating callout badges across 4 Z-planes.
-4. **`examples/03_workbench_param_flow.swift`**: macOS desktop window, 4-mode gliding tab pill, fast 2-line prompt typing, offscreen aspect-ratio & live duration slider popover synced to CTA counter, full `CameraRig` tracking.
-5. **`examples/04_smart_inspector_tune.swift`**: Coastal sunset image, 5 spring-popped glass sampling loupes, live cursor drag across sky updating swatch color & HEX code in real time with camera follow.
-6. **`examples/05_parametric_node_graph.swift`**: Blue-to-green theme switch, live 60fps node card dragging, cubic Bezier connectors re-routing per frame, and dashed snap guides.
-7. **`examples/06_shared_element_gallery.swift`**: `3×2` artwork cards with 2-beat shared-element eased zoom into a centered dim-backdrop lightbox modal.
-8. **`examples/07_canvas_brush_edit.swift`**: Creative studio canvas, `Region Edit` tool activation, translucent violet brush stroke mask, offscreen in-place prompt popover, and golden shimmer wipe reveal.
-9. **`examples/08_cross_app_smart_align.swift`**: `Export ⌄` dropdown selecting `Editable Slides (.pptx)`, cross-app chrome morph into Slide Deck Editor, decoupled layer drag, magenta Smart Alignment Guides, and live `X/Y ✓ Snap` HUD.
-
----
+Build one example at a time with the shared engine. The table below lists the starter and eight motion studies. For an existing screenshot use [09 · Screenshot overlay](examples/09_screenshot_overlay.swift).
 
 ## 6. Monotonic Video Decoding & Sandbox Recovery
 
 - **`SequentialVideoReader`**: Hardware `AVAssetReader` pipelines decode sequentially. Never pass decreasing `targetSeconds`. If a video loops or splits across two beats, instantiate two `SequentialVideoReader` instances.
 - **Sandbox `-11834` / `-11821` Handling**: When running inside restricted agent sandboxes that block `VideoToolbox`, either execute the compiled binary outside the sandbox or pass `--png-seq` and encode the resulting PNG frames via software `libx264`.
 
-## Screenshot workflow
 
-Use this route for real screen states, tutorials or localized walkthroughs. The Python path exports silent H.264 MP4s. For drags, typing, live sampling, layered objects or sound effects, use the Swift scenes.
+## Swift workflow
 
-1. Collect screenshots at consistent resolution. Remove private details before using the captures. Use [the local editor](scripts/editor.html) to select files from **one folder**, place focus points by clicking or using arrow keys, and download `shots.json` to that folder. The editor saves filenames and settings only. A font path may disclose a local user name, so review the JSON before sharing.
-2. Alternatively, initialize a new file from the command line. The command prints each image’s dimensions, estimated dominant surface and accent. It leaves existing configs untouched.
-3. Edit the generated shot list. Preview each target, then render.
-
-```sh
-python scripts/screens.py output/walk.json --init captures/start.png captures/result.png
-python scripts/screens.py output/walk.json --preview -o output/check.png
-python scripts/screens.py output/walk.json -o output/review.mp4
-python -m unittest discover -s tests
+### 0. Pre-Flight Environment Check
+Before compiling, verify macOS Command Line Tools once:
+```bash
+xcode-select -p && swiftc --version && which avconvert
 ```
 
-### Shot list
+### 1. Input Contract & Visual Token Extraction (Zero Hardcoded Product Assumptions)
+- **Never assume or leak another product's UI**: Do **not** hardcode arbitrary tab names, credit counters, model names, or domain colors unless specified by the user or an explicitly chosen preset in [presets/](presets/).
+- **Extract tokens from the user's real UI screenshots first**:
+  - `<CanvasBg>` / `<SurfaceFill>` / `<BorderHex>` / `<AccentHex>`
+  - `<NavigationTabs>` (exact tab order, icons, and active pill geometry)
+  - `<ActionToolbar>` (exact labels, chevron indicators `⌄`, and primary CTA shape)
+  - `<ContentAssets>` (brand SVG/PNG wordmark, input media, before/after results, or embedded `.mp4` clips)
+- **Real UI**. Keep dense forms, tables and dashboards in a screenshot. Start with [the overlay](examples/09_screenshot_overlay.swift) and move only the cursor, camera or an explicitly requested layer. Treat states without captured evidence as concept work.
+- **Minimize peripheral clutter**: Omit unrequested account avatars, noisy status bars, or distracting background widgets so the viewer's eye stays locked on the feature delta.
+- **Aspect-preserving SVG rasterization**: Never use `qlmanage -t` (it crops wide SVGs into `1:1` squares). Rasterize SVGs at 4× Retina resolution while preserving exact `viewBox` proportions via the bundled native script:
+  ```bash
+  swift scripts/svg2png.swift path/to/logo.svg output/logo_4x.png --scale 4.0
+  # Alternative if librsvg is installed: rsvg-convert -z 4 path/to/logo.svg -o output/logo_4x.png
+  ```
 
-[Working example](examples/desk.json) · [Renderer](scripts/screens.py)
+### 2. Select Archetype & Compile Against `core/DemoEngine.swift`
+Do not rewrite `CVPixelBuffer`, `AVAssetWriter`, `CTFontGetCapHeight`, offscreen shadow compositing, or audio muxing boilerplate from scratch. Import [core/DemoEngine.swift](core/DemoEngine.swift) (see `< 80`-line [examples/00_minimal_starter.swift](examples/00_minimal_starter.swift) and the rendering notes above) and adapt the closest blueprint from `examples/`:
 
-| Key | Meaning |
-| --- | --- |
-| `width` / `fps` | 1280 or 1920, with 16:9 output. Choose 24, 30 or 60 fps. |
-| `font` | Optional local TTF, OTF or TTC file. Required for non-ASCII titles. Check glyphs in the preview. |
-| `accent` | Optional `#RRGGBB` theme color. Otherwise the renderer estimates a color per screenshot, falling back to blue for neutral content. |
-| `scenes` | 1–60 entries. Image and font paths resolve from the JSON folder. Output paths resolve from the current directory. |
-| `image` / `frame` | Local PNG, JPEG, WebP or GIF. The optional zero-based frame selects a still, default 0. |
-| `title` | One line. Shorten long headings until they fit. |
-| `focus` | Normalized [x, y] measured from the top left. [0.5, 0.5] is the center. |
-| `zoom` / `seconds` | 1–3×, default 1.35. Duration 1.5–30 seconds, default 2.5. Each scene rounds to the nearest frame. |
+| # | Universal Archetype | Duration | Reference Template |
+| :--- | :--- | :--- | :--- |
+| **00** | Minimal compile & Gate-2 verify starter (`< 80` lines) | `3.2s` | [examples/00_minimal_starter.swift](examples/00_minimal_starter.swift) |
+| **01** | **Kinetic Brand Launch** — Spring typography, dark studio card, foley accents | `4.8–6.5s` | [examples/01_kinetic_brand_launch.swift](examples/01_kinetic_brand_launch.swift) |
+| **02** | **Pseudo-3D Layer Lift** — Isometric tilt, Z-depth separation, callout tags | `4.8–6.0s` | [examples/02_layered_3d_lift.swift](examples/02_layered_3d_lift.swift) |
+| **03** | **Workbench & Parameter Flow** — Gliding tab pill, fast typing, popover slider, camera follow | `5.5–8.5s` | [examples/03_workbench_param_flow.swift](examples/03_workbench_param_flow.swift) |
+| **04** | **Live Sampling & Inspector Tune** — Precision glass loupe drag + synced swatch/property cards | `5.0–7.0s` | [examples/04_smart_inspector_tune.swift](examples/04_smart_inspector_tune.swift) |
+| **05** | **Parametric Node Graph** — 60fps node drag, auto-routed Bezier connectors, theme toggle | `4.8–7.0s` | [examples/05_parametric_node_graph.swift](examples/05_parametric_node_graph.swift) |
+| **06** | **Shared-Element Gallery Lightbox** — Multi-card grid with eased zoom-to-center modal loop | `5.0–7.5s` | [examples/06_shared_element_gallery.swift](examples/06_shared_element_gallery.swift) |
+| **07** | **Canvas Region Edit** — Brush mask stroke, offscreen in-place prompt, shimmer wipe reveal | `5.4–8.0s` | [examples/07_canvas_brush_edit.swift](examples/07_canvas_brush_edit.swift) |
+| **08** | **Cross-App Layered Smart Align** — Export menu -> Slide/Canvas editor, smart guides & X/Y HUD | `5.6–8.5s` | [examples/08_cross_app_smart_align.swift](examples/08_cross_app_smart_align.swift) |
 
-The initial view preserves the screenshot’s aspect ratio. The camera stays inside the image and returns to the wide view before the next shot. Each transition occupies the opening 0.15 seconds of the incoming scene. The preview uses three samples per scene and omits transitions. Inspect the final clip for legibility, cropping and pacing.
+Optional domain token starters live in [presets/ai-copilot-saas.md](presets/ai-copilot-saas.md), [presets/creative-canvas-editor.md](presets/creative-canvas-editor.md), and [presets/node-workflow-builder.md](presets/node-workflow-builder.md).
 
-The exporter checks every decoded frame for dimensions, timing and nearly uniform luminance, then checks the frame count. A failed check leaves the previous output in place. If FFmpeg reports an unknown encoder or filter, select a build with libx264 and showinfo via `IMAGEIO_FFMPEG_EXE`.
+### 3. Non-Negotiable Motion, Camera & Pacing Rules
+1. **Optical Text Centering**: Always render single-line UI labels via `drawOpticalText(...)` (`cy + CTFontGetCapHeight(font) / 2.0`). Never center buttons or badges with raw `fontSize / 2` or `descender`.
+2. **Unified Offscreen Popovers**: Render transient menus, dropdowns, and floating modals inside `renderOffscreenSheet(ctx, rect: ..., alpha: ...)` so shadows and inner dividers fade as a single pre-composited layer without alpha bleed.
+3. **Camera Follow Framing (`CameraRig`)**: Start wide (`zoom = 1.0`) to orient the viewer, zoom smoothly (`1.35×–1.60×` via `easeInOutCubic`) onto active micro-controls (tabs, sliders, brush masks, coordinate HUDs), verify active cards + drop shadows keep `>= 24pt` margin from viewport edges, and pull back to `1.0×` before loop end.
+4. **Snappy Pacing & Explicit `BeatTimeline` Assertions**:
+   - Prompt typing `<= 0.90s`; cursor travel `0.26–0.42s`; popover entrance `0.18–0.24s`; hold `>= 0.70s` on final outcome.
+   - Declare all beats in `BeatTimeline(duration:fps:beats:)` so `validateAndPrint` asserts `0 <= start <= end <= duration` at startup.
+5. **Embedded Video Playback**: When compositing real `.mp4` clips inside a UI canvas, use `SequentialVideoReader` (strictly monotonic forward PTS; instantiate a fresh reader per clip or timeline restart — never seek backward).
+
+
+### Verify a Swift scene
+
+Compile from the repository root with a macOS 13 deployment target. The original examples use the synchronous writer API for compatibility. Building with a macOS 27 deployment target may show newer deprecations.
+
+```sh
+mkdir -p output
+swiftc -target "$(uname -m)-apple-macos13.0" -O core/DemoEngine.swift examples/09_screenshot_overlay.swift -o output/overlay
+./output/overlay --preview
+./output/overlay
+./output/overlay --verify output/overlay.mp4
+```
+
+For your own image, add `--image path/to/app.png --point 0.75 0.42` to the preview and render commands. Coordinates are fractions of the source image from the upper left. This template illustrates one click without claiming an unseen state change.
+
+Review the preview sheet for the click landing, readable labels, camera margins and clipping. The verifier samples eight decoded frames for black output and checks video geometry, duration and nominal fps. For scenes requesting Foley it also checks that an audio track exists and that start, duration and end each match within 150 ms. Listen to the result to judge level and timing.
+
+When hardware encoding fails, use `--png-seq` with the same inputs. The engine prints the FFmpeg command and exports a stereo WAV when the scene requests Foley, plus a GIF when the scene requests one. Inspect the output paths before running the printed command. A sandbox may also prevent native decoding. Report any skipped verification.
+
+## Screenshot workflow
+
+See [Editable timelines](TIMELINE.md) for capture, recovery and the shot schema.

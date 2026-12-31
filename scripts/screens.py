@@ -1,5 +1,10 @@
-"""Render a local, silent screenshot walkthrough. Python 3.10+, Pillow and imageio-ffmpeg."""
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["Pillow>=10.1,<14", "imageio-ffmpeg>=0.6,<1"]
+# ///
+"""Render a local walkthrough with optional click sounds. Python 3.10+, Pillow and imageio-ffmpeg."""
 import argparse
+from motion import add_clicks, clip_frames, draw_pointer, ease, motion, system_font
 import json
 import math
 import os
@@ -18,11 +23,13 @@ def number(value, lo, hi, label):
 
 
 def validate(cfg):
-    if not isinstance(cfg, dict) or set(cfg) - {"width", "fps", "scenes", "font", "accent"}:
+    if not isinstance(cfg, dict) or set(cfg) - {"width", "fps", "scenes", "font", "accent", "click_sound"}:
         raise ValueError("Expected width, fps, scenes and optional font or accent")
     for k, choices in (("width", (1280, 1920)), ("fps", (24, 30, 60))):
         if type(cfg.get(k)) is not int or cfg[k] not in choices:
             raise ValueError(f"{k} must be one of {choices}")
+    if type(cfg.get("click_sound", False)) is not bool:
+        raise ValueError("click_sound must be boolean")
     if "font" in cfg and not isinstance(cfg["font"], str):
         raise ValueError("Expected a font file path")
     if "accent" in cfg and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(cfg["accent"])):
@@ -31,9 +38,26 @@ def validate(cfg):
     if not isinstance(scenes, list) or not 1 <= len(scenes) <= 60:
         raise ValueError("Expected 1–60 scenes")
     for i, s in enumerate(scenes, 1):
-        if not isinstance(s, dict) or set(s) - {"image", "title", "focus", "zoom", "seconds", "frame"}:
+        if not isinstance(s, dict) or set(s) - {"image", "title", "focus", "zoom", "seconds", "frame", "click", "start", "after", "clip", "in"}:
             raise ValueError(f"Scene {i}: unknown field or invalid object")
-        for k in ("image", "title"):
+        if ("clip" in s) == ("image" in s):
+            raise ValueError(f"Scene {i}: supply one image or clip")
+        if "clip" in s:
+            number(s.get("in", 0), 0, 86400, "clip start")
+            if set(s) & {"click", "start", "frame", "after"}:
+                raise ValueError("Clips preserve recorded motion. Use a still for a synthetic click.")
+        elif "in" in s:
+            raise ValueError("in requires clip")
+        if "click" in s:
+            number(s["click"], .2, .8, "click fraction")
+        elif "start" in s or "after" in s:
+            raise ValueError("start and after require click")
+        if "start" in s:
+            if not isinstance(s["start"], list) or len(s["start"]) != 2:
+                raise ValueError("Expected start [x,y]")
+            for v in s["start"]:
+                number(v, 0, 1, "start")
+        for k in ["title"] + [k for k in ("image", "after", "clip") if k in s]:
             if not isinstance(s.get(k), str) or not s[k].strip() or any(c in s[k] for c in "\r\n\0"):
                 raise ValueError(f"Scene {i}: expected nonempty single-line {k}")
         if type(s.get("frame", 0)) is not int or s.get("frame", 0) < 0:
@@ -44,7 +68,7 @@ def validate(cfg):
         for v in focus:
             number(v, 0, 1, f"Scene {i} focus")
         number(s.get("zoom", 1.35), 1, 3, f"Scene {i} zoom")
-        number(s.get("seconds", 2.5), 1.5, 30, f"Scene {i} seconds")
+        number(s.get("seconds", 2.5), .25 if "clip" in s else 1.5, 30, f"Scene {i} seconds")
 
 
 def read_screen(base, scene):
@@ -77,15 +101,19 @@ def crop_at(size, focus, zoom):
     return tuple(origin + [min(d, o + d / zoom) for d, o in zip(size, origin)])
 
 
-def ease(x):
-    x = max(0, min(1, x))
-    return x * x * x * (10 + x * (-15 + 6 * x))
-
-
 class Shot:
     def __init__(self, cfg, base, index):
         self.scene = cfg["scenes"][index]
-        self.im = read_screen(base, self.scene)
+        self.video = (base / self.scene["clip"]).resolve() if "clip" in self.scene else None
+        self.fps = cfg["fps"]
+        self.offset = self.scene.get("in", 0)
+        self.im = (next(clip_frames(self.video, self.offset, self.fps, 1))
+                   if self.video else read_screen(base, self.scene))
+        self.after = None
+        if "after" in self.scene:
+            self.after = read_screen(base, {"image": self.scene["after"]})
+            if self.after.size != self.im.size:
+                raise ValueError("Capture before and after images at the same viewport size")
         self.colors = palette(self.im)
         self.frames = round(cfg["fps"] * self.scene.get("seconds", 2.5))
         w = cfg["width"]
@@ -107,11 +135,12 @@ class Shot:
         ImageDraw.Draw(glow).ellipse((15, 0, 190, 105), tuple(16 + int(c * .35) for c in rgb))
         self.base = glow.filter(ImageFilter.GaussianBlur(28)).resize((w, h))
         label = self.scene["title"].strip()
-        if not cfg.get("font") and not label.isascii():
-            raise ValueError("For non-ASCII titles set font to a local font with matching glyphs")
+        path = str(base / cfg["font"]) if cfg.get("font") else None
+        if not path and not label.isascii():
+            path = system_font()
         def font(px):
-            if cfg.get("font"):
-                return ImageFont.truetype(str(base / cfg["font"]), px)
+            if path:
+                return ImageFont.truetype(path, px)
             return ImageFont.load_default(size=px)
         d = ImageDraw.Draw(self.base)
         n = len(cfg["scenes"])
@@ -125,24 +154,36 @@ class Shot:
                font=font(round(.018*w)), fill=self.tint, anchor="rm")
         self.index, self.count = index, n
 
-    def draw(self, t):
+    def frames_rgb(self):
+        images = (clip_frames(self.video, self.offset, self.fps, self.frames)
+                  if self.video else (None for _ in range(self.frames)))
+        for i, image in enumerate(images):
+            yield self.draw(i/(self.frames-1), image)
+
+    def draw(self, t, source=None):
         # Move in, hold the detail, then return to full framing.
-        p = ease((t - .05) / .33) * (1 - ease((t - .74) / .25))
+        (fx, fy), p = motion(self.scene, t)
+        click = self.scene.get("click")
+        age = (t - (click or 0)) * (self.frames - 1) / self.fps
         z = 1 + (self.scene.get("zoom", 1.35) - 1) * p
-        fx, fy = self.scene["focus"]
         box = crop_at(self.im.size, (fx, fy), z)
         frame = self.base.copy()
-        frame.paste(self.im.resize(self.size, Image.Resampling.BICUBIC, box=box), self.xy, self.mask)
+        image = source if source is not None else self.im
+        if self.after and age >= 0:
+            image = self.after
+        frame.paste(image.resize(self.size, Image.Resampling.BICUBIC, box=box), self.xy, self.mask)
         d = ImageDraw.Draw(frame, "RGBA")
         cx = self.xy[0] + (fx * self.im.width - box[0]) * self.size[0] / (box[2] - box[0])
         cy = self.xy[1] + (fy * self.im.height - box[1]) * self.size[1] / (box[3] - box[1])
-        phase = (t - .32) / .30
+        phase = age / .36 if click else (t - .32) / .30
         if 0 < phase < 1:
             r = self.width * (.014 + .031 * ease(phase))
             alpha = round(250 * math.sin(math.pi * phase))
             bounds = (cx-r, cy-r, cx+r, cy+r)
             d.ellipse(bounds, outline=(0, 0, 0, alpha//2), width=self.width//230)
             d.ellipse(bounds, outline=(*self.tint, alpha), width=self.width//370)
+        if click:
+            draw_pointer(frame, (cx, cy), age)
         y = round(frame.height * .965)
         length = self.right - self.left
         d.line((self.left, y, self.right, y), fill=(255,255,255,48), width=4)
@@ -195,8 +236,16 @@ def render(cfg, base, dest, preview):
         print(f"Scene {i+1}: {shot.im.size}, {shot.frames} frames, sampled {shot.colors}")
         total += shot.frames
         if preview:
-            for j, t in enumerate((0, .46, .7)):
-                sheet.paste(shot.draw(t).resize((480, 270)), (j*480, i*270))
+            click = shot.scene.get("click")
+            times = (0, click-.03, click+.09) if click else (0, .46, .7)
+            if shot.video:
+                wanted = [round(t*(shot.frames-1)) for t in times]
+                for k, image in enumerate(shot.frames_rgb()):
+                    if k in wanted:
+                        sheet.paste(image.resize((480,270)), (wanted.index(k)*480, i*270))
+            else:
+                for j, t in enumerate(times):
+                    sheet.paste(shot.draw(t).resize((480, 270)), (j*480, i*270))
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as folder:
         tmp = Path(folder)
@@ -214,14 +263,16 @@ def render(cfg, base, dest, preview):
                 for i in range(n):
                     shot = Shot(cfg, base, i)
                     fade = round(.15 * fps)
-                    for f in range(shot.frames):
-                        frame = shot.draw(f / (shot.frames - 1))
+                    for f, frame in enumerate(shot.frames_rgb()):
                         if prior is not None and f < fade:
                             frame = Image.blend(prior, frame, ease((f+1)/fade))
                         sink.send(frame.tobytes())
                     prior = frame
             finally:
                 sink.close()
+            if cfg.get("click_sound") and any("click" in s for s in cfg["scenes"]):
+                add_clicks(video, tmp / "mix.mp4", cfg)
+                video = tmp / "mix.mp4"
             verify(video, size, fps, total)
             os.replace(video, dest)
             print(f"Verified {total} frames, {w}×{size[1]} @ {fps} fps")
@@ -232,14 +283,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("config", type=Path)
     ap.add_argument("--init", nargs="+", type=Path, metavar="IMAGE", help="Create editable JSON from local screenshots")
+    ap.add_argument("--scene", type=int, help="Export one 1-based scene to a separate file")
     ap.add_argument("--preview", action="store_true", help="Render a PNG review sheet only")
     ap.add_argument("-o", "--output", type=Path)
     args = ap.parse_args()
     try:
         base = args.config.resolve().parent
         if args.init:
-            if args.preview or args.output:
-                ap.error("Use --init separately from --preview or --output")
+            if args.preview or args.output or args.scene is not None:
+                ap.error("Use --init separately from --scene, --preview or --output")
             scenes = []
             for i, path in enumerate(args.init, 1):
                 scene = dict(image=os.path.relpath(path.resolve(), base), title=f"Step {i}", focus=[.5, .5],
@@ -256,12 +308,19 @@ def main():
             return
         cfg = json.loads(args.config.read_text(encoding="utf-8"))
         suffix = ".png" if args.preview else ".mp4"
-        dest = args.output or Path("output") / (args.config.stem + suffix)
+        name = args.config.stem
+        if args.scene is not None:
+            name += f"-scene-{args.scene:02d}"
+        dest = args.output or Path("output") / (name + suffix)
         if dest.suffix.lower() != suffix:
             ap.error(f"Expected {suffix} output")
         validate(cfg)
-        if dest.resolve() in [(base / s["image"]).resolve() for s in cfg["scenes"]]:
+        if dest.resolve() in [(base / s[k]).resolve() for s in cfg["scenes"] for k in ("image", "after", "clip") if k in s]:
             ap.error("Output would overwrite a source image")
+        if args.scene is not None:
+            if not 1 <= args.scene <= len(cfg["scenes"]):
+                ap.error("Scene number outside the shot list")
+            cfg["scenes"] = [cfg["scenes"][args.scene-1]]
         render(cfg, base, dest, args.preview)
     except (OSError, ValueError, RuntimeError, Image.DecompressionBombError) as exc:
         ap.error(str(exc))

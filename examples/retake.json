@@ -1,0 +1,12 @@
+{
+  "width": 1920, "fps": 60, "click_sound": true,
+  "scenes": [
+    {
+      "title": "Replace the plant with a lamp",
+      "image": "../assets/desk_before.jpg",
+      "after": "../assets/desk_after.jpg",
+      "start": [0.28, 0.68], "focus": [0.79, 0.48],
+      "seconds": 3, "zoom": 1.5, "click": 0.48
+    }
+  ]
+}

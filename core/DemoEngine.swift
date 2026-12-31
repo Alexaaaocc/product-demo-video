@@ -261,6 +261,37 @@ public struct BeatTimeline {
     }
 }
 
+// Bridge asynchronous AVFoundation reads to the synchronous CLI examples.
+// The worker never uses the main actor. Do not call this from a UI render loop.
+private func readMedia<T>(_ body: @escaping () async throws -> T) -> T {
+    let done = DispatchSemaphore(value: 0)
+    var result: Result<T, Error>?
+    Task.detached {
+        do { result = .success(try await body()) }
+        catch { result = .failure(error) }
+        done.signal()
+    }
+    guard done.wait(timeout: .now() + 60) == .success, let value = result else {
+        fatalError("AVFoundation read timed out")
+    }
+    do { return try value.get() }
+    catch { fatalError("AVFoundation read failed: \(error)") }
+}
+
+private func writeFoley(_ samples: [Float], to url: URL) throws {
+    var data = Data()
+    func text(_ word: String) { data.append(contentsOf: word.utf8) }
+    func put<T: FixedWidthInteger>(_ value: T) {
+        withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+    }
+    let bytes = UInt32(samples.count * 2)
+    text("RIFF"); put(bytes + 36); text("WAVEfmt "); put(UInt32(16))
+    put(UInt16(1)); put(UInt16(2)); put(UInt32(44100)); put(UInt32(44100 * 4))
+    put(UInt16(4)); put(UInt16(16)); text("data"); put(bytes)
+    for sample in samples { put(Int16((max(-1, min(1, sample)) * 32767).rounded())) }
+    try data.write(to: url, options: .atomic)
+}
+
 // MARK: - Monotonic SequentialVideoReader (Zero Frozen Frames)
 public final class SequentialVideoReader {
     private let reader: AVAssetReader
@@ -272,7 +303,7 @@ public final class SequentialVideoReader {
     public init(path: String) {
         let url = URL(fileURLWithPath: path)
         let asset = AVURLAsset(url: url)
-        guard let track = asset.tracks(withMediaType: .video).first else {
+        guard let track = readMedia({ try await asset.loadTracks(withMediaType: .video).first }) else {
             fatalError("[SequentialVideoReader] Missing video track at \(path)")
         }
         guard let r = try? AVAssetReader(asset: asset) else {
@@ -281,7 +312,6 @@ public final class SequentialVideoReader {
         let out = AVAssetReaderTrackOutput(track: track, outputSettings: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
         ])
-        out.alwaysCopiesSampleData = false
         r.add(out)
         guard r.startReading() else {
             fatalError("[SequentialVideoReader] startReading() failed: \(String(describing: r.error))")
@@ -356,20 +386,33 @@ public func makeFoleyBuffer(duration: Double, events: [FoleyEvent], sampleRate: 
 }
 
 // MARK: - Native Gate 2 Post-Encode MP4 Verifier (--verify, zero ffmpeg required!)
-public func verifyEncodedMP4(mp4Path: String, gridOutPath: String? = nil) {
+public func verifyEncodedMP4(mp4Path: String, gridOutPath: String? = nil, expectAudio: Bool = false) {
     let url = URL(fileURLWithPath: mp4Path)
     guard let attrs = try? FileManager.default.attributesOfItem(atPath: mp4Path),
           let fileSize = attrs[.size] as? Int, fileSize > 4096 else {
         fatalError("[Gate 2 Verify Failed] File missing or empty: \(mp4Path)")
     }
     let asset = AVURLAsset(url: url)
-    guard let vTrack = asset.tracks(withMediaType: .video).first else {
+    guard let vTrack = readMedia({ try await asset.loadTracks(withMediaType: .video).first }) else {
         fatalError("[Gate 2 Verify Failed] No video track found in \(mp4Path)")
     }
-    let size = vTrack.naturalSize.applying(vTrack.preferredTransform)
+    let (natural, transform, rate, range) = readMedia {
+        try await vTrack.load(.naturalSize, .preferredTransform, .nominalFrameRate, .timeRange)
+    }
+    let size = natural.applying(transform)
     let w = Int(abs(round(size.width))), h = Int(abs(round(size.height)))
-    let fps = Double(vTrack.nominalFrameRate)
-    let dur = CMTimeGetSeconds(asset.duration)
+    let fps = Double(rate), dur = range.duration.seconds
+    if expectAudio {
+        guard let audio = readMedia({ try await asset.loadTracks(withMediaType: .audio).first }) else {
+            fatalError("[Gate 2 Verify Failed] Missing expected audio track")
+        }
+        let sound = readMedia { try await audio.load(.timeRange) }
+        guard abs(sound.start.seconds - range.start.seconds) <= 0.15,
+              abs(sound.duration.seconds - dur) <= 0.15,
+              abs(sound.end.seconds - range.end.seconds) <= 0.15 else {
+            fatalError("[Gate 2 Verify Failed] Audio and video timings differ by more than 150 ms")
+        }
+    }
     guard w >= 640 && h >= 360 && dur > 0.5 && fps >= 24.0 else {
         fatalError("[Gate 2 Verify Failed] Unexpected stream geometry \(w)x\(h) @ \(fps)fps, dur=\(dur)s")
     }
@@ -387,7 +430,7 @@ public func verifyEncodedMP4(mp4Path: String, gridOutPath: String? = nil) {
     for i in 0..<count {
         let ts = min(max(0.02, dur * (Double(i) + 0.35) / Double(count)), dur - 0.05)
         let cm = CMTime(seconds: ts, preferredTimescale: 600)
-        guard let cg = try? gen.copyCGImage(at: cm, actualTime: nil) else {
+        guard let cg = readMedia({ try? await gen.image(at: cm).image }) else {
             fatalError("[Gate 2 Verify Failed] Could not decode frame at \(String(format: "%.2fs", ts)) from \(mp4Path)")
         }
         // Sample center pixel block to guard against all-black frames
@@ -430,7 +473,7 @@ public enum DemoRenderer {
         let args = CommandLine.arguments
         if let vIdx = args.firstIndex(of: "--verify") {
             let target = (vIdx + 1 < args.count) ? args[vIdx + 1] : outMP4
-            verifyEncodedMP4(mp4Path: target)
+            verifyEncodedMP4(mp4Path: target, expectAudio: !foleyEvents.isEmpty)
             return
         }
 
@@ -475,6 +518,28 @@ public enum DemoRenderer {
             return
         }
 
+        let gw = 640, gh = 360, gifStep = 3
+        var gifDestOpt: CGImageDestination? = nil
+        let gifProps = [kCGImagePropertyGIFDictionary: [
+            kCGImagePropertyGIFDelayTime: Double(gifStep) / Double(fps),
+            kCGImagePropertyGIFUnclampedDelayTime: Double(gifStep) / Double(fps)
+        ]] as CFDictionary
+        if let gPath = outGIF {
+            let gd = CGImageDestinationCreateWithURL(URL(fileURLWithPath: gPath) as CFURL, UTType.gif.identifier as CFString, (totalFrames + gifStep - 1) / gifStep, nil)!
+            CGImageDestinationSetProperties(gd, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+            gifDestOpt = gd
+        }
+
+        func addGIFFrame(_ ctx: CGContext, _ f: Int) {
+            if let gd = gifDestOpt, f % gifStep == 0, let fullImg = ctx.makeImage() {
+                let gctx = CGContext(data: nil, width: gw, height: gh, bitsPerComponent: 8, bytesPerRow: 0,
+                                     space: demoColorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                gctx.interpolationQuality = .high
+                gctx.draw(fullImg, in: CGRect(x: 0, y: 0, width: gw, height: gh))
+                if let gImg = gctx.makeImage() { CGImageDestinationAddImage(gd, gImg, gifProps) }
+            }
+        }
+
         // Sandbox PNG-sequence fallback (--png-seq)
         if isPNGSeq {
             let seqDir = outMP4.replacingOccurrences(of: ".mp4", with: "_frames")
@@ -485,14 +550,29 @@ public enum DemoRenderer {
                                        space: demoColorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
                     fc.translateBy(x: 0, y: CGFloat(outH)); fc.scaleBy(x: scaleFactor, y: -scaleFactor)
                     drawFrame(fc, Double(f) / Double(fps))
+                    addGIFFrame(fc, f)
                     let p = String(format: "%@/frame_%04d.png", seqDir, f)
                     if let img = fc.makeImage(),
                        let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: p) as CFURL, UTType.png.identifier as CFString, 1, nil) {
-                        CGImageDestinationAddImage(d, img, nil); CGImageDestinationFinalize(d)
-                    }
+                        CGImageDestinationAddImage(d, img, nil)
+                        guard CGImageDestinationFinalize(d) else { fatalError("Cannot write PNG frame") }
+                    } else { fatalError("Cannot create PNG frame") }
                 }
             }
-            print("[PNG Sequence Fallback OK] \(totalFrames) frames written to \(seqDir)")
+            if let gd = gifDestOpt, !CGImageDestinationFinalize(gd) { fatalError("GIF write failed") }
+            func quote(_ path: String) -> String { "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+            // Limit the input so stale frames from a previous, longer run cannot leak in.
+            let duration = Double(totalFrames) / Double(fps)
+            var command = "ffmpeg -framerate \(fps) -t \(duration) -i \(quote(seqDir + "/frame_%04d.png"))"
+            if !foleyEvents.isEmpty {
+                let wav = URL(fileURLWithPath: outMP4).deletingPathExtension().path + "_foley.wav"
+                do {
+                    try writeFoley(makeFoleyBuffer(duration: duration, events: foleyEvents), to: URL(fileURLWithPath: wav))
+                } catch { fatalError("Cannot export Foley: \(error)") }
+                command += " -i \(quote(wav)) -c:a aac"
+            } else { print("[Silent] No Foley events requested.") }
+            print("[PNG Sequence OK] \(totalFrames) frames written to \(seqDir)")
+            print(command + " -c:v libx264 -pix_fmt yuv420p \(quote(outMP4))")
             return
         }
 
@@ -511,7 +591,6 @@ public enum DemoRenderer {
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel
             ]
         ])
-        vInput.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: vInput, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: outW, kCVPixelBufferHeightKey as String: outH
@@ -526,8 +605,8 @@ public enum DemoRenderer {
                 AVNumberOfChannelsKey: 2,
                 AVEncoderBitRateKey: 192_000
             ])
-            ai.expectsMediaDataInRealTime = false
-            if writer.canAdd(ai) { writer.add(ai); aInputOpt = ai }
+            guard writer.canAdd(ai) else { fatalError("Audio input unavailable. Use --png-seq for WAV.") }
+            writer.add(ai); aInputOpt = ai
         }
 
         guard writer.startWriting() else {
@@ -536,18 +615,6 @@ public enum DemoRenderer {
         writer.startSession(atSourceTime: .zero)
         guard let pool = adaptor.pixelBufferPool else {
             fatalError("[DemoRenderer] pixelBufferPool nil (VideoToolbox blocked by sandbox; retry unsandboxed or pass --png-seq).")
-        }
-
-        let gw = 640, gh = 360, gifStep = 3
-        var gifDestOpt: CGImageDestination? = nil
-        let gifProps = [kCGImagePropertyGIFDictionary: [
-            kCGImagePropertyGIFDelayTime: Double(gifStep) / Double(fps),
-            kCGImagePropertyGIFUnclampedDelayTime: Double(gifStep) / Double(fps)
-        ]] as CFDictionary
-        if let gPath = outGIF {
-            let gd = CGImageDestinationCreateWithURL(URL(fileURLWithPath: gPath) as CFURL, UTType.gif.identifier as CFString, totalFrames / gifStep, nil)!
-            CGImageDestinationSetProperties(gd, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
-            gifDestOpt = gd
         }
 
         // Feed procedural stereo audio concurrently in 4096-frame packets so AVAssetWriter interleaver never deadlocks!
@@ -585,7 +652,7 @@ public enum DemoRenderer {
                     var sb: CMSampleBuffer?
                     let pts = CMTime(value: Int64(cursorFrame), timescale: 44100)
                     CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block!, formatDescription: fmt, sampleCount: count, presentationTimeStamp: pts, packetDescriptions: nil, sampleBufferOut: &sb)
-                    if let s = sb { ai.append(s) }
+                    guard let s = sb, ai.append(s) else { fatalError("Audio write failed") }
                     cursorFrame += count
                 }
             }
@@ -609,13 +676,7 @@ public enum DemoRenderer {
                 ctx.scaleBy(x: scaleFactor, y: -scaleFactor)
                 drawFrame(ctx, Double(f) / Double(fps))
 
-                if let gd = gifDestOpt, f % gifStep == 0, let fullImg = ctx.makeImage() {
-                    let gctx = CGContext(data: nil, width: gw, height: gh, bitsPerComponent: 8, bytesPerRow: 0,
-                                         space: demoColorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-                    gctx.interpolationQuality = .high
-                    gctx.draw(fullImg, in: CGRect(x: 0, y: 0, width: gw, height: gh))
-                    if let gImg = gctx.makeImage() { CGImageDestinationAddImage(gd, gImg, gifProps) }
-                }
+                addGIFFrame(ctx, f)
                 CVPixelBufferUnlockBaseAddress(pb, [])
                 guard adaptor.append(pb, withPresentationTime: CMTime(value: Int64(f), timescale: Int32(fps))) else { fatalError("Frame write failed") }
             }

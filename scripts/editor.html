@@ -30,18 +30,20 @@ footer {padding-top:24px;border-top:1px solid #344050}
 code {color:#99f2da} #error {color:#ffada3} :focus-visible {outline:3px solid #99f2da}
 </style>
 <main>
-<header><h1>Shot planner</h1><button id="add">+ Add screenshots</button>
+<header><h1>Shot planner</h1><div><button id="open">Reopen project</button> <button id="add">+ Add screenshots</button></div>
+<input id="project" type="file" multiple accept=".json,image/jpeg,image/png,image/webp" hidden>
 <input id="files" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden></header>
-<p>Choose PNG, JPEG or WebP screenshots from one folder. Click a detail in each shot to set the camera target. Everything stays in this browser.</p>
+<p>Choose PNG, JPEG or WebP screenshots from one folder. Click a detail in each shot to set the camera target. To resume, select shots.json and its images together. All edits stay local.</p>
 <section>
 <label>Video <select id="width"><option value="1920">1080p</option><option value="1280">720p</option></select></label>
 <label>FPS <select id="fps"><option>60</option><option>30</option><option>24</option></select></label>
+<label><input id="sound" type="checkbox"> Click sounds</label>
 <label>Font <input id="font" placeholder="Optional local font path"></label>
 </section>
 <p id="error" role="alert"></p>
 <div id="scenes"></div>
 <footer><span id="total" aria-live="polite"></span><button id="save" disabled>Save shot list</button></footer>
-<p>Place <code>shots.json</code> beside the screenshots. From the repository root, run <code>python scripts/screens.py path/to/shots.json --preview</code>. Remove <code>--preview</code> to export the MP4. For non-ASCII titles, enter a font path with the required glyphs.</p>
+<p>Place <code>shots.json</code> beside the screenshots. From the repository root, run <code>python scripts/screens.py path/to/shots.json --preview</code>. Remove <code>--preview</code> to export the MP4. For CJK titles the renderer tries system fonts. Check the preview.</p>
 </main>
 <template id="card">
 <article>
@@ -53,6 +55,9 @@ code {color:#99f2da} #error {color:#ffada3} :focus-visible {outline:3px solid #9
    <label>Shot title<input class="title" required></label>
    <label><span class="zoomLabel"></span><input class="zoom" type="range" min="1" max="3" step=".05"></label>
    <label>Seconds<input class="seconds" type="number" min="1.5" max="30" step=".1" required></label>
+   <label>Interaction<select class="action"><option value="focus">Focus only</option><option value="click">Move and click</option></select></label>
+   <label class="timing"><span></span><input class="click" type="range" min=".2" max=".8" step=".01"></label>
+   <label class="result">After click<select class="after"></select></label>
    <div class="row"><button class="up">↑ Earlier</button><button class="down">↓ Later</button><button class="remove">Remove</button></div>
  </div>
 </article>
@@ -60,6 +65,12 @@ code {color:#99f2da} #error {color:#ffada3} :focus-visible {outline:3px solid #9
 <script>
 const byId = id => document.getElementById(id)
 const shots = []
+const images=new Map()
+let accent
+const imageURL=file=>{
+  if(!images.has(file.name)) images.set(file.name,URL.createObjectURL(file))
+  return images.get(file.name)
+}
 function total(){
   byId('total').textContent = shots.length+' shots · '+shots.reduce((a,b)=>a+b.seconds,0).toFixed(1)+' s'
   byId('save').disabled = !shots.length
@@ -74,6 +85,8 @@ function draw(){
     get('img').alt=s.image
     function update(){
       const [x,y]=s.focus
+      get('.timing').style.display=get('.result').style.display=s.click?'grid':'none'
+      get('.timing span').textContent='Click at '+(s.seconds*(s.click||0)).toFixed(2)+' s'
       get('.dot').style.left=x*100+'%'
       get('.dot').style.top=y*100+'%'
       get('small').textContent=(i+1)+' · '+s.image+' · '+Math.round(x*100)+'%, '+Math.round(y*100)+'%'
@@ -94,12 +107,25 @@ function draw(){
       field.value=s[key]
       field.oninput=()=>{s[key]=key==='title'?field.value:Number(field.value);update();total()}
     }
+    get('.action').value=s.click?'click':'focus'
+    get('.click').value=s.click||.48
+    get('.click').oninput=e=>{s.click=Number(e.target.value);update()}
+    const result=get('.after')
+    result.add(new Option('Keep current image',''))
+    for(const name of images.keys()) if(name!==s.image) result.add(new Option(name,name))
+    result.value=s.after||''
+    result.onchange=()=>{if(result.value)s.after=result.value;else delete s.after}
+    get('.action').onchange=e=>{
+      if(e.target.value==='click')s.click=Number(get('.click').value)
+      else {delete s.click;delete s.after;delete s.start;result.value=''}
+      update()
+    }
     function move(j){shots.splice(i,1);shots.splice(j,0,s);draw()}
     get('.up').disabled=i===0
     get('.down').disabled=i===shots.length-1
     get('.up').onclick=()=>move(i-1)
     get('.down').onclick=()=>move(i+1)
-    get('.remove').onclick=()=>{URL.revokeObjectURL(s.url);shots.splice(i,1);draw()}
+    get('.remove').onclick=()=>{shots.splice(i,1);draw()}
     update()
     byId('scenes').append(card)
   })
@@ -112,22 +138,60 @@ byId('files').onchange=async e=>{
   e.target.value=''
   for(const file of files){
     if(shots.length>=60){byId('error').textContent='Maximum 60 shots.';break}
-    const url=URL.createObjectURL(file)
+    if(images.has(file.name)){byId('error').textContent='Duplicate filename: '+file.name;continue}
+    const url=imageURL(file)
     const img=new Image()
     img.src=url
     try{await img.decode()}catch{
-      URL.revokeObjectURL(url);byId('error').textContent='Unable to read '+file.name;continue
+      URL.revokeObjectURL(url);images.delete(file.name);byId('error').textContent='Unable to read '+file.name;continue
     }
     shots.push({image:file.name, url, title:'Step '+(shots.length+1), seconds:2.5, focus:[.5,.5],zoom:1.35})
   }
   draw()
 }
+byId('open').onclick=()=>byId('project').click()
+byId('project').onchange=async e=>{
+  const files=[...e.target.files]
+  e.target.value=''
+  const json=files.filter(f=>f.name.endsWith('.json'))
+  const error=byId('error')
+  error.textContent=''
+  try {
+    if(json.length!==1)throw Error('Select one JSON file and all its images together.')
+    const cfg=JSON.parse(await json[0].text())
+    const names=new Map(files.filter(f=>f!==json[0]).map(f=>[f.name,f]))
+    if(![1280,1920].includes(cfg.width)||![24,30,60].includes(cfg.fps)||
+        !Array.isArray(cfg.scenes)||!cfg.scenes.length||cfg.scenes.length>60)throw Error('Invalid shot list.')
+    for(const s of cfg.scenes){
+      if(s.clip||'frame' in s)throw Error('Use the JSON editor for video clips or GIF frames.')
+      if(!s.image||typeof s.title!=='string'||!Array.isArray(s.focus)||s.focus.length!==2||
+         !s.focus.every(v=>Number.isFinite(v)&&v>=0&&v<=1)||
+         !Number.isFinite(s.zoom??1.35)||!Number.isFinite(s.seconds??2.5))throw Error('Invalid scene.')
+      for(const name of [s.image,s.after].filter(Boolean)){
+        if(!names.has(name))throw Error('Select the JSON and the missing image together: '+name)
+      }
+    }
+    if(shots.length&&!confirm('Replace current shots with this project?'))return
+    for(const url of images.values())URL.revokeObjectURL(url)
+    images.clear()
+    for(const file of names.values())imageURL(file)
+    shots.splice(0,shots.length,...cfg.scenes.map(s=>({seconds:2.5,zoom:1.35,...s,url:images.get(s.image)})))
+    byId('width').value=cfg.width
+    byId('fps').value=cfg.fps
+    byId('font').value=cfg.font||''
+    byId('sound').checked=!!cfg.click_sound
+    accent=cfg.accent
+    draw()
+  }catch(err){error.textContent=err.message}
+}
 byId('save').onclick=()=>{
   for(const field of document.querySelectorAll('article input')) if(!field.reportValidity()) return
   const cfg={width:+byId('width').value,fps:+byId('fps').value,scenes:shots.map(({url,...rest})=>rest)}
   if(byId('font').value.trim()) cfg.font=byId('font').value.trim()
-  if(shots.some(s=>!s.title.trim() || (!cfg.font && /[^\x00-\x7F]/.test(s.title)))){
-    byId('error').textContent='Use nonempty titles and supply a font for non-ASCII text.'
+  if(byId('sound').checked)cfg.click_sound=true
+  if(accent)cfg.accent=accent
+  if(shots.some(s=>!s.title.trim())){
+    byId('error').textContent='Each shot needs a title.'
     return
   }
   byId('error').textContent=''

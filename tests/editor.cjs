@@ -1,0 +1,56 @@
+// Optional integration check. Uses only the local editor and two bundled images.
+const {chromium} = require('playwright')
+const {captureClick} = require('../scripts/capture.cjs')
+const path = require('node:path')
+const {pathToFileURL} = require('node:url')
+const fs = require('node:fs/promises')
+const assert = require('node:assert/strict')
+async function test() {
+  await fs.mkdir('output',{recursive:true})
+  const out = await fs.mkdtemp(path.resolve('output/capture-'))
+  const browser = await chromium.launch({executablePath:process.env.CHROME})
+  try {
+    const page = await browser.newPage({viewport:{width:1360,height:1000}})
+    page.setDefaultTimeout(5000)
+    page.on('pageerror',err=>{throw err})
+    await page.goto(pathToFileURL(path.resolve('scripts/editor.html')).href)
+    await page.locator('#files').setInputFiles(['assets/desk_before.jpg','assets/desk_after.jpg'])
+    await page.locator('article').nth(1).waitFor()
+    const shot = page.locator('article').first()
+    await shot.locator('.title').fill('Select the plant')
+    await shot.locator('.action').selectOption('click')
+    await shot.locator('.after').selectOption('desk_after.jpg')
+    await page.locator('article').last().locator('.remove').click()
+    const stage = shot.locator('.stage')
+    await stage.scrollIntoViewIfNeeded()
+    const rect = await stage.boundingBox()
+    await captureClick(page,out,'把焦点移到绿植上',stage.locator('img'),async()=> {
+      await page.locator('small').filter({hasText:'79%, 48%'}).waitFor()
+    },{x:rect.width*.79,y:rect.height*.48})
+    const slider=shot.locator('.click')
+    const bar=await slider.boundingBox()
+    await captureClick(page,out,'让鼠标晚一点落下',slider,async()=>{
+      await shot.locator('.timing span').filter({hasNotText:'1.20'}).waitFor()
+    },{x:bar.width*.83, y:bar.height/2})
+    await slider.press('Home')
+    for (let i=0;i<28;i++)await slider.press('ArrowRight')
+    async function save(name){
+      const download = page.waitForEvent('download')
+      await page.locator('#save').click()
+      const file = path.join(out, name)
+      await (await download).saveAs(file)
+      return JSON.parse(await fs.readFile(file,'utf8'))
+    }
+    const original=await save('original.json')
+    assert.equal(original.scenes[0].after,'desk_after.jpg')
+    await page.reload()
+    await page.locator('#project').setInputFiles([path.join(out,'original.json'),'assets/desk_before.jpg','assets/desk_after.jpg'])
+    await shot.locator('.action').waitFor()
+    await shot.locator('.click').press('ArrowRight')
+    const revised=await save('revised.json')
+    original.scenes[0].click=.49
+    assert.deepEqual(original,revised)
+    console.log(out)
+  } finally {await browser.close()}
+}
+test().catch(err=>{console.error(err);process.exitCode=1})
