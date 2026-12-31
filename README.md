@@ -1,16 +1,20 @@
-# Product demo video
+# 再也不用录屏啦（no-more-screen-recording）
 
-**Fix the click. Keep the take.** Reuse screenshots, capture a browser action or keep the good parts of a rough recording. Change the target, timing or zoom in an editable shot list and export one scene or the whole walkthrough.
+**Share 1–3 screenshots or a rough recording. Reconstruct a crisp 1080p60 demo in code.** Ask the user for reference screenshots and the desired operation flow, strip clutter, and render a deterministic native macOS Swift walkthrough with editable camera follow, Bezier pointer trajectories, and 44.1 kHz stereo Foley — or repair a user-supplied recording without re-recording.
 
-点错了、等太久、鼠标没跟上？保留可用画面，在分镜里改落点和时间。支持中文标题、自动跟随、可选点击音效和单镜重导。原录屏的声音不会导入。
+告别模糊掉帧与点错重录：向用户要 1–3 张参考截图与操作步骤，去掉弹窗与杂讯后用 Swift 代码重构 1080p60 丝滑演示（内置 8 大通用交互原型、连续运镜与双门禁验收）；若用户已有录屏，也可直接切片修补。不假设 AI 拥有浏览器登录、自动截图或系统录屏权限。
 
-[Offline editor](scripts/editor.html) · [Browser capture and recording cuts](TIMELINE.md) · [Native Swift](#render-your-first-clip) · [Agent guide](SKILL.md)
+[Agent guide](SKILL.md) · [Swift workflow](references/swift-workflow.md) · [Screenshot & recording workflow](references/screenshot-workflow.md) · [Optional local ui.json](WEB-UI.md)
 
-## Rebuild a web interface in code
+## Primary workflow: Reference screenshots → clean code reconstruction
 
-For a web product, [extract UI layers](WEB-UI.md) from the rendered page. The optional Node.js tool groups nested controls, records text and SVG geometry, and produces a small list of camera targets. Open the offline HTML to compare the reconstruction against the original. No screenshot is used as the reconstructed background.
+Ask the user for **1–3 reference screenshots** (or a rough recording) and the **2–4 operations** they want to demonstrate. Extract only the real visual tokens (colors, typography, layout skeleton, key copy), strip login modals, ads, and redundant chrome, and reconstruct the interactive flow in native macOS Swift on [core/DemoEngine.swift](core/DemoEngine.swift).
 
-网页代码重构支持 DOM、CSS、文字和基础 SVG。先看控件清单，再按需读取图层。图片和画布需要另外补素材，当前输出是静态界面。
+默认主线：向用户要 1–3 张参考截图与想演示的操作步骤，提取真实配色、字体层级与核心结构，去掉弹窗与杂讯，用 Swift 代码重构干净整洁的界面与连续运镜交互。如果用户已经提供了粗录屏或成品截图序列，再走下方的修补时间线。
+
+## Optional: Local `ui.json` layer extraction
+
+When you already run Node.js 20+ and Playwright locally (or receive a `ui.json` file), [WEB-UI.md](WEB-UI.md) extracts DOM boxes, CSS styles, text runs, and SVG geometry into an offline scene that [core/WebUIScene.swift](core/WebUIScene.swift) can decode and render natively. Images and canvases remain explicit placeholders rather than full-page screenshot backgrounds.
 
 ## Try a retake
 
@@ -31,41 +35,41 @@ These concept scenes demonstrate custom UI motion with simulated product states.
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="demos/01_kinetic_brand_launch.gif" width="100%" alt="01 Kinetic Brand Launch" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/01_kinetic_brand_launch.gif" width="100%" alt="01 Kinetic Brand Launch" /><br/>
       <sub><b>01 · Kinetic Brand Launch</b> · <a href="examples/01_kinetic_brand_launch.swift">Source</a></sub>
     </td>
     <td width="50%" align="center">
-      <img src="demos/02_layered_3d_lift.gif" width="100%" alt="02 Layered 3D Lift" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/02_layered_3d_lift.gif" width="100%" alt="02 Layered 3D Lift" /><br/>
       <sub><b>02 · Exploded layer view</b> · <a href="examples/02_layered_3d_lift.swift">Source</a></sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="demos/03_workbench_param_flow.gif" width="100%" alt="03 Workbench Param Flow" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/03_workbench_param_flow.gif" width="100%" alt="03 Workbench Param Flow" /><br/>
       <sub><b>03 · Workbench & Slider Flow (Camera Follow)</b> · <a href="examples/03_workbench_param_flow.swift">Source</a></sub>
     </td>
     <td width="50%" align="center">
-      <img src="demos/04_smart_inspector_tune.gif" width="100%" alt="04 Smart Inspector Tune" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/04_smart_inspector_tune.gif" width="100%" alt="04 Smart Inspector Tune" /><br/>
       <sub><b>04 · Live Sampling Loupe & Inspector</b> · <a href="examples/04_smart_inspector_tune.swift">Source</a></sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="demos/05_parametric_node_graph.gif" width="100%" alt="05 Parametric Node Graph" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/05_parametric_node_graph.gif" width="100%" alt="05 Parametric Node Graph" /><br/>
       <sub><b>05 · Parametric Node Graph & Bezier Routing</b> · <a href="examples/05_parametric_node_graph.swift">Source</a></sub>
     </td>
     <td width="50%" align="center">
-      <img src="demos/06_shared_element_gallery.gif" width="100%" alt="06 Shared Element Gallery" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/06_shared_element_gallery.gif" width="100%" alt="06 Shared Element Gallery" /><br/>
       <sub><b>06 · Multi-Style Grid & Shared-Element Lightbox</b> · <a href="examples/06_shared_element_gallery.swift">Source</a></sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="demos/07_canvas_brush_edit.gif" width="100%" alt="07 Canvas Brush Edit" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/07_canvas_brush_edit.gif" width="100%" alt="07 Canvas Brush Edit" /><br/>
       <sub><b>07 · Canvas Brush Mask & In-Place Prompt</b> · <a href="examples/07_canvas_brush_edit.swift">Source</a></sub>
     </td>
     <td width="50%" align="center">
-      <img src="demos/08_cross_app_smart_align.gif" width="100%" alt="08 Cross-App Smart Align" /><br/>
+      <img src="https://raw.githubusercontent.com/Alexaaaocc/product-demo-video/13f89d5/demos/08_cross_app_smart_align.gif" width="100%" alt="08 Cross-App Smart Align" /><br/>
       <sub><b>08 · Layered Export & Smart Alignment HUD</b> · <a href="examples/08_cross_app_smart_align.swift">Source</a></sub>
     </td>
   </tr>

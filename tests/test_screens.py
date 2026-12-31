@@ -85,6 +85,25 @@ class ScreenTests(unittest.TestCase):
                 screens.render(self.cfg, self.base, dest, False)
         self.assertEqual(dest.read_bytes(), b"previous")
 
+    def test_box_highlight_and_subtitle(self):
+        rich = dict(self.shot, subtitle="Highlight target control", box=[.65, .05, .25, .35])
+        cfg = dict(self.cfg, scenes=[rich])
+        screens.validate(cfg)
+        shot = screens.Shot(cfg, self.base, 0)
+        plain = screens.Shot(self.cfg, self.base, 0)
+        self.assertNotEqual(shot.draw(.5).tobytes(), plain.draw(.5).tobytes())
+        for bad_box in ([.8, .1, .3, .2], [0, 0, 0, .2], [.1, .2, .3]):
+            with self.subTest(bad_box=bad_box), self.assertRaises(ValueError):
+                screens.validate(dict(self.cfg, scenes=[{**self.shot, "box": bad_box}]))
+
+    def test_cjk_auto_font_preview(self):
+        cjk = dict(self.shot, title="选择颜色", subtitle="自动匹配系统中文字体")
+        cfg = dict(self.cfg, scenes=[cjk])
+        dest = self.base / "cjk_preview.png"
+        screens.render(cfg, self.base, dest, True)
+        with Image.open(dest) as im:
+            self.assertEqual(im.size, (1440, 270))
+
 
 if __name__ == "__main__":
     unittest.main()

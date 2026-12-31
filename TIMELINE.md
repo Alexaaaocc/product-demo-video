@@ -16,7 +16,9 @@ python scripts/screens.py examples/retake.json
 
 Try changing `click` from 0.48 to 0.72. The camera and pointer follow the revised time. The new state and optional click sound move together. An isolated shot is numbered 01 / 01 and has no incoming transition. Export the full list for the final cut.
 
-## B · Browser capture
+## B · Local browser capture (optional, user-run Playwright)
+
+> Do not assume an AI agent has browser, login, screenshot, or screen-recording permissions. By default, ask the user for reference screenshots or a recording (see [SKILL.md](SKILL.md)). Use this adapter only when you already run Playwright locally on an authorized demo page.
 
 For editable DOM and SVG layers start with [Web UI extraction](WEB-UI.md). The steps below are for a screenshot timeline.
 
@@ -73,8 +75,8 @@ python -m unittest discover -s tests
 | `accent` | Optional `#RRGGBB` theme color. Otherwise the renderer estimates a color per screenshot, falling back to blue for neutral content. |
 | `scenes` | 1–60 entries. Image and font paths resolve from the JSON folder. Output paths resolve from the current directory. |
 | `image` / `frame` | Local PNG, JPEG, WebP or GIF. The optional zero-based frame selects a still, default 0. |
-| `title` | One line. Shorten long headings until they fit. |
-| `focus` | Normalized [x, y] measured from the top left. [0.5, 0.5] is the center. |
+| `title` / `subtitle` | Required one-line `title`; optional one-line `subtitle` for concise action context. |
+| `focus` / `box` | Required normalized `focus: [x, y]` from top-left (`[0.5, 0.5]` is center); optional normalized highlight rectangle `box: [x, y, w, h]` inside `[0, 1]`. |
 | `zoom` / `seconds` | 1–3×, default 1.35. Still duration 1.5–30 seconds, default 2.5. Each scene rounds to the nearest frame. |
 | `start` / `click` | Optional normalized cursor origin and click fraction (0.20–0.80). Without a click, the shot is a focus move. |
 | `after` | Captured result image at the same pixel dimensions, switched at the click. Requires `click`. |

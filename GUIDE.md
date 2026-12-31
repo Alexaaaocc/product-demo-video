@@ -100,8 +100,9 @@ xcode-select -p && swiftc --version && which avconvert
   - `<NavigationTabs>` (exact tab order, icons, and active pill geometry)
   - `<ActionToolbar>` (exact labels, chevron indicators `⌄`, and primary CTA shape)
   - `<ContentAssets>` (brand SVG/PNG wordmark, input media, before/after results, or embedded `.mp4` clips)
-- **Real UI**. Keep dense forms, tables and dashboards in a screenshot. Start with [the overlay](examples/09_screenshot_overlay.swift) and move only the cursor, camera or an explicitly requested layer. Treat states without captured evidence as concept work.
-- **Minimize peripheral clutter**: Omit unrequested account avatars, noisy status bars, or distracting background widgets so the viewer's eye stays locked on the feature delta.
+- **Clean, distraction-free UI reconstruction**: Reconstruct only the UI regions needed to prove the user's described operation (core navigation, active list/workspace, target controls, and feedback state). Omit login walls, promotional badges, noisy sidebars, and unrelated widgets so the viewer's eye stays locked on the feature delta.
+- **Optional `ui.json` component rendering**: When the user explicitly supplies a local `ui.json` scene from [WEB-UI.md](WEB-UI.md), compile with [core/WebUIScene.swift](core/WebUIScene.swift) to decode and render components/layers natively on the same 1920×1080 coordinate transform, reporting unsupported `asset` layers explicitly.
+- **Existing screenshot overlay**: When the user supplies a finished screenshot for a quick pointer/camera highlight, start with [the overlay](examples/09_screenshot_overlay.swift) and move only the cursor, camera, or explicitly requested layers.
 - **Aspect-preserving SVG rasterization**: Never use `qlmanage -t` (it crops wide SVGs into `1:1` squares). Rasterize SVGs at 4× Retina resolution while preserving exact `viewBox` proportions via the bundled native script:
   ```bash
   swift scripts/svg2png.swift path/to/logo.svg output/logo_4x.png --scale 4.0

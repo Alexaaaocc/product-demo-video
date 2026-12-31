@@ -38,7 +38,7 @@ def validate(cfg):
     if not isinstance(scenes, list) or not 1 <= len(scenes) <= 60:
         raise ValueError("Expected 1–60 scenes")
     for i, s in enumerate(scenes, 1):
-        if not isinstance(s, dict) or set(s) - {"image", "title", "focus", "zoom", "seconds", "frame", "click", "start", "after", "clip", "in"}:
+        if not isinstance(s, dict) or set(s) - {"image", "title", "subtitle", "focus", "box", "zoom", "seconds", "frame", "click", "start", "after", "clip", "in"}:
             raise ValueError(f"Scene {i}: unknown field or invalid object")
         if ("clip" in s) == ("image" in s):
             raise ValueError(f"Scene {i}: supply one image or clip")
@@ -57,9 +57,16 @@ def validate(cfg):
                 raise ValueError("Expected start [x,y]")
             for v in s["start"]:
                 number(v, 0, 1, "start")
-        for k in ["title"] + [k for k in ("image", "after", "clip") if k in s]:
+        for k in ["title"] + [k for k in ("subtitle", "image", "after", "clip") if k in s]:
             if not isinstance(s.get(k), str) or not s[k].strip() or any(c in s[k] for c in "\r\n\0"):
                 raise ValueError(f"Scene {i}: expected nonempty single-line {k}")
+        if "box" in s:
+            b = s["box"]
+            if not isinstance(b, list) or len(b) != 4:
+                raise ValueError(f"Scene {i}: expected box [x,y,w,h]")
+            bx, by, bw, bh = (number(v, 0, 1, f"Scene {i} box") for v in b)
+            if bw <= 0 or bh <= 0 or bx + bw > 1.0001 or by + bh > 1.0001:
+                raise ValueError(f"Scene {i}: box must lie inside [0,1]")
         if type(s.get("frame", 0)) is not int or s.get("frame", 0) < 0:
             raise ValueError(f"Scene {i}: invalid frame")
         focus = s.get("focus")
@@ -135,9 +142,11 @@ class Shot:
         ImageDraw.Draw(glow).ellipse((15, 0, 190, 105), tuple(16 + int(c * .35) for c in rgb))
         self.base = glow.filter(ImageFilter.GaussianBlur(28)).resize((w, h))
         label = self.scene["title"].strip()
+        sub = self.scene.get("subtitle", "").strip()
         path = str(base / cfg["font"]) if cfg.get("font") else None
-        if not path and not label.isascii():
+        if not path and (not label.isascii() or (sub and not sub.isascii())):
             path = system_font()
+        self.font_path = path
         def font(px):
             if path:
                 return ImageFont.truetype(path, px)
@@ -145,11 +154,18 @@ class Shot:
         d = ImageDraw.Draw(self.base)
         n = len(cfg["scenes"])
         self.left, self.right = round(.067 * w), round(.933 * w)
-        title_font = font(round(.032 * w))
+        title_font = font(round(.030 * w if sub else .032 * w))
         bounds = d.textbbox((0, 0), label, font=title_font)
         if bounds[2] - bounds[0] > w * .70 or bounds[3] - bounds[1] > h * .09:
             raise ValueError(f"Scene {index+1}: shorten the title")
-        d.text((self.left, .068*h), label, font=title_font, fill="white", anchor="lm")
+        title_y = .052 * h if sub else .068 * h
+        d.text((self.left, title_y), label, font=title_font, fill="white", anchor="lm")
+        if sub:
+            sub_font = font(round(.017 * w))
+            sb = d.textbbox((0, 0), sub, font=sub_font)
+            if sb[2] - sb[0] > w * .76:
+                raise ValueError(f"Scene {index+1}: shorten the subtitle")
+            d.text((self.left, .095 * h), sub, font=sub_font, fill=(210, 218, 232), anchor="lm")
         d.text((self.right, .068*h), f"{index+1:02d}  /  {n:02d}",
                font=font(round(.018*w)), fill=self.tint, anchor="rm")
         self.index, self.count = index, n
@@ -175,6 +191,20 @@ class Shot:
         d = ImageDraw.Draw(frame, "RGBA")
         cx = self.xy[0] + (fx * self.im.width - box[0]) * self.size[0] / (box[2] - box[0])
         cy = self.xy[1] + (fy * self.im.height - box[1]) * self.size[1] / (box[3] - box[1])
+        if "box" in self.scene:
+            bx, by, bw, bh = self.scene["box"]
+            x0 = self.xy[0] + (bx * self.im.width - box[0]) * self.size[0] / (box[2] - box[0])
+            y0 = self.xy[1] + (by * self.im.height - box[1]) * self.size[1] / (box[3] - box[1])
+            x1 = self.xy[0] + ((bx + bw) * self.im.width - box[0]) * self.size[0] / (box[2] - box[0])
+            y1 = self.xy[1] + ((by + bh) * self.im.height - box[1]) * self.size[1] / (box[3] - box[1])
+            ix0, iy0 = max(self.xy[0], x0), max(self.xy[1], y0)
+            ix1, iy1 = min(self.xy[0] + self.size[0], x1), min(self.xy[1] + self.size[1], y1)
+            if ix1 > ix0 + 2 and iy1 > iy0 + 2:
+                rad = max(6, self.width // 160)
+                ba = round(235 * max(.25, p))
+                d.rounded_rectangle((ix0, iy0, ix1, iy1), radius=rad,
+                                    fill=(*self.tint, round(28 * max(.25, p))),
+                                    outline=(*self.tint, ba), width=max(2, self.width // 420))
         phase = age / .36 if click else (t - .32) / .30
         if 0 < phase < 1:
             r = self.width * (.014 + .031 * ease(phase))
@@ -233,7 +263,8 @@ def render(cfg, base, dest, preview):
     sheet = Image.new("RGB", (3 * 480, 270 * n)) if preview else None
     for i in range(n):
         shot = Shot(cfg, base, i)
-        print(f"Scene {i+1}: {shot.im.size}, {shot.frames} frames, sampled {shot.colors}")
+        font_info = f", font={shot.font_path}" if shot.font_path else ""
+        print(f"Scene {i+1}: {shot.im.size}, {shot.frames} frames, sampled {shot.colors}{font_info}")
         total += shot.frames
         if preview:
             click = shot.scene.get("click")

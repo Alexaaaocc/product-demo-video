@@ -1,6 +1,8 @@
-# Web UI extraction
+# Web UI extraction (optional advanced route)
 
-Use this route when the product interface needs to be re-created in code. Extract one authorized, settled viewport at a time. Output is a **static scene** made of boxes, text runs and SVG geometry. No screenshot is needed to render it. This does not recover React components, business logic or any state the page has not shown.
+> **Default workflow**: Ask the user for 1–3 reference screenshots and the desired operation flow, then reconstruct a simplified, distraction-free UI directly in Swift (see [SKILL.md](SKILL.md)). Use this Node.js/Playwright route only when you already have a local Playwright session or the user supplies a `ui.json` file to render specific real components.
+
+Extract one authorized, settled viewport at a time. Output is a **static scene** made of boxes, text runs and SVG geometry. No screenshot is needed to render it. This does not recover React components, business logic or any state the page has not shown.
 
 ## Run
 
@@ -41,7 +43,7 @@ IDs are local to one capture. Match states using type, visible text, geometry an
 - `components[id].parts` lists indices into `layers`. A button may own a background, label and SVG. A layer's `owner` points back to the component. `parent` refers to a surrounding surface when available.
 - `box` and optional `clip` are absolute [x, y, width, height] in CSS pixels from the viewport's upper left. `style` is an index into `styles`. Duplicate a shared style before editing one item. To move a control, translate all its layers and the target together.
 - `focus` is normalized to the viewport. For a full 1920 × 1080 scene with aspect fit, scale by `min(1920 / width, 1080 / height)` and add the centering offsets. For a title or pointer, apply the same transform to the source rectangle. Check the result at the actual delivery size.
-- Use real state changes as evidence for motion. Keep the pointer and camera moving across related states. Animate the relevant code layers or map them to Swift primitives. **The Swift renderer does not read this JSON directly.** The screenshot timeline in TIMELINE.md is a separate format.
+- Use real state changes as evidence for motion. Keep the pointer and camera moving across related states. To render `ui.json` components or layers natively in Swift on the 1920 × 1080 canvas, compile with [core/WebUIScene.swift](core/WebUIScene.swift) (see [tests/verify_web_ui.swift](tests/verify_web_ui.swift)); unsupported `asset` layers are reported explicitly with layer index and reason. The screenshot timeline in TIMELINE.md is a separate format.
 - Inspect `stats` before making compression claims. `documentElements` counts the whole light DOM. `inView` counts intersecting elements visited after pruning, including open shadow content but excluding SVG descendants. `components` counts visual groups, including separate text and surfaces. `parts` counts actual paint layers. Offscreen filtering is not component merging.
 
 ## Limits and privacy
