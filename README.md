@@ -1,24 +1,24 @@
-# 再也不用录屏啦（no-more-screen-recording）
+# No More Screen Recording
 
-**Share 1–3 screenshots or a rough recording. Reconstruct a crisp 1080p60 demo in code.** Ask the user for reference screenshots and the desired operation flow, strip clutter, and render a deterministic native macOS Swift walkthrough with editable camera follow, Bezier pointer trajectories, and 44.1 kHz stereo Foley — or repair a user-supplied recording without re-recording.
+<p>
+  <strong>English</strong> · <a href="README.zh-CN.md">中文</a>
+</p>
 
-告别模糊掉帧与点错重录：向用户要 1–3 张参考截图与操作步骤，去掉弹窗与杂讯后用 Swift 代码重构 1080p60 丝滑演示（内置 8 大通用交互原型、连续运镜与双门禁验收）；若用户已有录屏，也可直接切片修补。不假设 AI 拥有浏览器登录、自动截图或系统录屏权限。
+**Share 1–3 screenshots or a rough recording. Reconstruct a crisp 1080p60 product demo in code.** Ask the user for reference screenshots and the desired flow, strip popups and clutter, and render a deterministic native macOS Swift walkthrough with editable camera follow, Bezier pointer trajectories, and 44.1 kHz stereo Foley — or patch an existing recording without re-shooting. Never assumes browser, login, screenshot, or screen-recording permissions.
 
-[Agent guide](SKILL.md) · [Swift workflow](references/swift-workflow.md) · [Screenshot & recording workflow](references/screenshot-workflow.md) · [Optional local ui.json](WEB-UI.md)
+[Agent skill](SKILL.md) · [Swift workflow](references/swift-workflow.md) · [Screenshot & recording workflow](references/screenshot-workflow.md) · [Optional local ui.json](WEB-UI.md)
 
 ## Primary workflow: Reference screenshots → clean code reconstruction
 
-Ask the user for **1–3 reference screenshots** (or a rough recording) and the **2–4 operations** they want to demonstrate. Extract only the real visual tokens (colors, typography, layout skeleton, key copy), strip login modals, ads, and redundant chrome, and reconstruct the interactive flow in native macOS Swift on [core/DemoEngine.swift](core/DemoEngine.swift).
-
-默认主线：向用户要 1–3 张参考截图与想演示的操作步骤，提取真实配色、字体层级与核心结构，去掉弹窗与杂讯，用 Swift 代码重构干净整洁的界面与连续运镜交互。如果用户已经提供了粗录屏或成品截图序列，再走下方的修补时间线。
+Ask the user for **1–3 reference screenshots** (or a rough recording) and the **2–4 interactions** they want to demonstrate. Extract only real visual tokens (colors, typography, layout skeleton, key copy), strip login modals, ads, and redundant chrome, and reconstruct the interactive flow in native macOS Swift on [core/DemoEngine.swift](core/DemoEngine.swift). If the user already has a rough recording or finished screenshot sequence, use the patching workflow below.
 
 ## Optional: Local `ui.json` layer extraction
 
-When you already run Node.js 20+ and Playwright locally (or receive a `ui.json` file), [WEB-UI.md](WEB-UI.md) extracts DOM boxes, CSS styles, text runs, and SVG geometry into an offline scene that [core/WebUIScene.swift](core/WebUIScene.swift) can decode and render natively. Images and canvases remain explicit placeholders rather than full-page screenshot backgrounds.
+When you already run Node.js 20+ and Playwright locally (or receive a `ui.json` file), [WEB-UI.md](WEB-UI.md) extracts DOM boxes, CSS styles, text runs, and SVG geometry into an offline scene that [core/WebUIScene.swift](core/WebUIScene.swift) decodes and renders natively. Images and canvases remain explicit placeholders rather than full-page screenshot backgrounds.
 
 ## Try a retake
 
-From a local checkout with Python 3.10+ in a virtual environment, run
+From a local checkout with Python 3.10+ in a virtual environment, run:
 
 ```sh
 python -m pip install -r requirements.txt
@@ -26,11 +26,11 @@ python scripts/screens.py examples/retake.json --preview
 python scripts/screens.py examples/retake.json
 ```
 
-Open `output/retake.mp4`. Change `click` in [the example](examples/retake.json) from 0.48 to 0.72 and rerun. The same two images now switch later. Use `--scene 1` for a separate one-shot export. With uv, `uv run scripts/screens.py examples/retake.json` resolves dependencies inline.
+Open `output/retake.mp4`. Change `click` in [examples/retake.json](examples/retake.json) from `0.48` to `0.72` and rerun — the same two images now switch later. Use `--scene 1` for a single-shot export. With `uv`, `uv run scripts/screens.py examples/retake.json` resolves dependencies inline.
 
 ## Eight Swift motion studies
 
-These concept scenes demonstrate custom UI motion with simulated product states. Each GIF links to its source below.
+These concept scenes demonstrate custom UI motion with simulated product states. Each GIF links to its Swift source below.
 
 <table>
   <tr>
@@ -40,7 +40,7 @@ These concept scenes demonstrate custom UI motion with simulated product states.
     </td>
     <td width="50%" align="center">
       <img src="https://raw.githubusercontent.com/Alexaaaocc/no-more-screen-recording/13f89d5/demos/02_layered_3d_lift.gif" width="100%" alt="02 Layered 3D Lift" /><br/>
-      <sub><b>02 · Exploded layer view</b> · <a href="examples/02_layered_3d_lift.swift">Source</a></sub>
+      <sub><b>02 · Exploded Layer View</b> · <a href="examples/02_layered_3d_lift.swift">Source</a></sub>
     </td>
   </tr>
   <tr>
@@ -77,9 +77,9 @@ These concept scenes demonstrate custom UI motion with simulated product states.
 
 ## Screenshot walkthrough
 
-用截图制作演示时，打开本地 [分镜编辑器](scripts/editor.html)，选择截图，点击想放大的位置，再调整标题、时长和顺序。把导出的 `shots.json` 放在截图旁。中文标题会尝试系统字体，请在预览中确认字形。
+To build a walkthrough from screenshots, open the local [storyboard editor](scripts/editor.html), pick your screenshots, click the focus regions to zoom into, adjust captions, duration, and order, and save `shots.json` next to your images.
 
-For a silent MP4 with camera moves and focus rings, use Python 3.10+ in a virtual environment. The optional packages supply Pillow and FFmpeg on supported platforms. The original Swift examples still need only macOS Command Line Tools.
+For a silent MP4 with camera moves and focus rings, use Python 3.10+ in a virtual environment (optional packages provide Pillow and FFmpeg; the native Swift examples only need macOS Command Line Tools):
 
 ```sh
 python -m pip install -r requirements.txt
@@ -87,13 +87,11 @@ python scripts/screens.py examples/desk.json --preview
 python scripts/screens.py examples/desk.json
 ```
 
-Open `output/desk.png` to inspect the wide view, focus ring and close-up for each scene. The [example](examples/desk.json) uses stills from the bundled brush demo. The exporter decodes and checks all 426 frames of `output/desk.mp4` before replacing any previous export. For sharp text, use full-resolution screenshots for your own project.
+Open `output/desk.png` to inspect the wide view, focus ring, and close-up for each scene. The [example](examples/desk.json) uses stills from the bundled brush demo, and the exporter decodes and checks all 426 frames of `output/desk.mp4` before replacing any previous export. See [TIMELINE.md](TIMELINE.md#screenshot-workflow) for the terminal-only workflow and CLI options.
 
-Open [scripts/editor.html](scripts/editor.html) **from your local checkout** to select images and save your own shot list. Substitute the path to that JSON for `examples/desk.json` above. The browser keeps your images local. [Configuration and CLI options](TIMELINE.md#screenshot-workflow) include a terminal-only workflow.
+## Render your first clip (macOS Swift)
 
-## Render your first clip
-
-Use macOS 13+ and Xcode Command Line Tools. Run these commands from the repository root. No third-party packages are required.
+Requires macOS 13+ and Xcode Command Line Tools. No third-party packages are needed.
 
 ```sh
 mkdir -p output
@@ -103,7 +101,7 @@ swiftc -target "$(uname -m)-apple-macos13.0" -O core/DemoEngine.swift examples/0
 ./output/starter --verify output/00_minimal_starter.mp4
 ```
 
-The preview draws eight frames. The default run encodes an MP4. The verifier reads back the encoded video and saves a second contact sheet for visual inspection.
+`--preview` renders an eight-frame contact sheet. The default run encodes the 60 fps MP4. `--verify` decodes the encoded MP4 back and saves a verification contact sheet for visual inspection.
 
 ## Adapt a scene
 
@@ -114,9 +112,7 @@ swiftc -target "$(uname -m)-apple-macos13.0" -O core/DemoEngine.swift examples/0
 ./output/brush --verify output/07_canvas_brush_edit.mp4
 ```
 
-Replace the two registered desk photos in `assets/` with cleared artwork, then adjust the mask coordinates and camera targets. Each full example writes its GIF to `demos/` and the 60 fps MP4 to `output/`. GIFs use a lower frame rate for the web. Audio consists of synthesized interface effects.
-
-See [the Swift guide](GUIDE.md) for a real screenshot overlay, audio verification and fallback encoding. Use `--720p` for a smaller render or `--png-seq` to export individual frames. The [shared engine](core/DemoEngine.swift) handles framing, type, compositing, encoding and verification.
+Replace the two registered desk photos in `assets/` with cleared artwork, then adjust the mask coordinates and camera targets. See [GUIDE.md](GUIDE.md) for real screenshot overlays, audio verification, `--720p`, and `--png-seq` frame exports.
 
 ## Use as an agent skill
 

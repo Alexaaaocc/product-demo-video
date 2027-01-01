@@ -1,36 +1,36 @@
 ---
 name: no-more-screen-recording
 description: >-
-  再也不用录屏啦 — Create crisp 1080p60 product walkthrough videos by asking the
-  user for 1–3 reference screenshots (or a rough recording) and reconstructing
-  clean, editable UI animations in native macOS Swift or repairing captures via
+  Create crisp 1080p60 product walkthrough videos by asking the user for 1–3
+  reference screenshots (or a rough recording) and reconstructing clean,
+  editable UI animations in native macOS Swift or repairing captures via
   cross-platform Python. Never assumes browser, login, screenshot, or
-  screen-recording permissions.
+  screen-recording permissions. 再也不用录屏啦、产品演示视频、截图转演示、录屏修补、Swift 60fps 动效。
 ---
 
-# 再也不用录屏啦（no-more-screen-recording）
+# No More Screen Recording
 
-告别模糊掉帧、点错重录与弹窗抢镜。先向用户要 **1–3 张参考截图 + 操作描述**（或直接接收用户录屏），把落点、时机、状态变化与连续运镜放进可编辑代码时间线，改一个参数即可无损重放。
+Replace blurry, mistimed screen recordings with deterministic, code-driven 1080p60 product walkthroughs. Ask the user for **1–3 reference screenshots + the operation flow** (or accept an existing rough recording), then encode clicks, state transitions, and continuous camera moves into an editable timeline.
 
-## 路径路由（按需加载，不加载无关上下文）
+## Route by input (load only what applies)
 
-| 场景与输入 | 读取指南 | 产出 |
+| Scenario & input | Reference guide | Output |
 | --- | --- | --- |
-| **精简代码重构交互 / 自定义动效 / 立体声 Foley**（macOS） | [references/swift-workflow.md](references/swift-workflow.md) | 1080p60 H.264 MP4 + 44.1kHz WAV/AAC + GIF |
-| **真实截图讲解 / 密集后台表单 / 粗录屏修补 / 非 macOS** | [references/screenshot-workflow.md](references/screenshot-workflow.md) | 跨平台 H.264 MP4（支持高亮框、副标题、中文自动字体、单镜重导） |
-| **用户已提供本地 `ui.json` 网页图层**（可选） | [WEB-UI.md](WEB-UI.md) · [core/WebUIScene.swift](core/WebUIScene.swift) | Swift 原生解码渲染指定组件，缺失素材显式报错 |
+| **Clean code-reconstructed UI / custom motion / stereo Foley** (macOS) | [references/swift-workflow.md](references/swift-workflow.md) | 1080p60 H.264 MP4 + 44.1 kHz WAV/AAC + GIF |
+| **Real screenshot walkthrough / dense admin forms / rough recording repair / non-macOS** | [references/screenshot-workflow.md](references/screenshot-workflow.md) | Cross-platform H.264 MP4 (callouts, captions, CJK font fallback, single-shot re-export) |
+| **User-supplied local `ui.json` web layers** (optional) | [WEB-UI.md](WEB-UI.md) · [core/WebUIScene.swift](core/WebUIScene.swift) | Native Swift decoded component render with explicit missing-asset errors |
 
-> 仅加载命中的那一份指南；走截图/录屏路径时不要加载 Swift 模板表，走 Swift 路径时不要加载 Python 细节。
+> Load only the matching guide. Do not load the Swift template catalog for screenshot/recording jobs, and do not load Python details for Swift jobs.
 
-## 跨路径底线（权限、诚实与隐私）
+## Cross-path rules (permissions, honesty, privacy)
 
-1. **向用户要输入，绝不越权**：不假设 AI 拥有打开产品、登录账号、自动截图或系统录屏权限。缺少参考画面时，先礼貌向用户要 1–3 张截图或现有录屏；仅当用户明确表示无需截图时，才按极简概念界面重构并标注。
-2. **克制与边界**：演示界面必须干净整洁，剔除登录弹窗、广告角标、无关头像和私密数据（账号、Token、本地路径）。密集表格或复杂后台不要硬手绘假 UI，改用真实截图叠加（`09_screenshot_overlay.swift`）或截图时间线。
-3. **不伪造未发生的结果**：真实截图/录屏修补不得编造未出现的状态；代码重构场景使用单一真源时间常量驱动点击、状态、相机与音效同步移动。
-4. **运镜连续、画面纯净**：同区操作保留缩放，跨区平滑平移，点击前后相机与鼠标不重置；Swift 演示默认不加多余大字标题、步骤编号、进度条或编辑器面板。
+1. **Ask for inputs; never assume host access.** Do not assume the agent can open apps, log in, take screenshots, or record the screen. When reference visuals are missing, politely ask the user for 1–3 screenshots or an existing recording. Only build a minimal concept UI when the user explicitly opts out of providing screenshots, and label it clearly.
+2. **Keep frames clean and private.** Strip login modals, ad badges, stray avatars, and private data (emails, tokens, local paths). Do not hand-draw fake dense tables or complex dashboards — use a real screenshot overlay (`09_screenshot_overlay.swift`) or the screenshot timeline instead.
+3. **Never fabricate unseen results.** Do not invent states that did not occur when patching real screenshots/recordings. In Swift reconstructions, drive clicks, state changes, camera moves, and Foley from a single source of timing constants.
+4. **Continuous camera, uncluttered canvas.** Keep zoom across same-region interactions, pan smoothly across regions, and avoid resetting the camera or cursor between clicks. Omit unnecessary title banners, step counters, progress bars, or editor chrome by default.
 
-## 必过双门禁验收
+## Mandatory two-gate verification
 
-- **Gate 1 · 快速预览**：正式渲染前必须先导出预览图（Swift `--preview` / Python `--preview`）并目检——确认排版干净、中文无缺字、鼠标落点与高亮框准确、缩放不裁切。
-- **Gate 2 · 成片回读**：正式导出后必须回读实际编码产物（Swift `--verify` 校验分辨率/帧率/时长/音画 ≤150ms 对齐/非黑帧；Python 逐帧 `showinfo` 校验并原子替换）。
-- **诚实汇报**：交付 MP4、可编辑源码/JSON 与回读预览图，明确区分「静态预览」「已验成片」与「跳过项」（如沙盒拦截 VideoToolbox 时按指南降级并说明）。
+- **Gate 1 · Preview check:** Export a preview contact sheet (`--preview`) before final encoding and inspect it visually for clean layout, intact CJK glyphs, accurate pointer/callout placement, and safe framing.
+- **Gate 2 · Decoded read-back:** After encoding, read back the actual MP4 (`--verify` for Swift to check resolution, fps, duration, ≤150 ms A/V sync, and non-black frames; frame-by-frame `showinfo` check with atomic replace for Python).
+- **Honest delivery:** Deliver the MP4, editable source/JSON, and verification contact sheet, clearly distinguishing previews, verified outputs, and any skipped checks or fallback paths.
